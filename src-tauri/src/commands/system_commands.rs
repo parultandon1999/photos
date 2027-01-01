@@ -119,6 +119,25 @@ pub async fn read_motion_photo_video(path: String) -> Result<Response, String> {
     Ok(Response::new(bytes))
 }
 
+pub fn log_launch_error(app: &AppHandle, message: &str) {
+    use std::io::Write;
+    use tauri::Manager;
+    if let Ok(data_dir) = app.path().app_data_dir() {
+        let log_dir = data_dir.join("logs");
+        if std::fs::create_dir_all(&log_dir).is_ok() {
+            let log_path = log_dir.join("launch.log");
+            if let Ok(mut file) = std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(log_path)
+            {
+                let ts = chrono::Local::now().format("%Y-%m-%d %H:%M:%S");
+                let _ = writeln!(file, "[{ts}] {message}");
+            }
+        }
+    }
+}
+
 pub fn spawn_viewer_window(
     app: &AppHandle,
     path: &std::path::Path,
@@ -159,12 +178,15 @@ pub fn spawn_viewer_window(
 
     crate::services::window_chrome::apply_window_chrome(&win, is_dark);
 
-    // Safety fallback so pop-out always reveals cleanly even if WebView is slow.
+    // Safety fallback so pop-out always reveals and comes to foreground even if WebView2
+    // throttles requestAnimationFrame while hidden.
     let win_fallback = win.clone();
     std::thread::spawn(move || {
-        std::thread::sleep(std::time::Duration::from_millis(650));
+        std::thread::sleep(std::time::Duration::from_millis(550));
         if !win_fallback.is_visible().unwrap_or(true) {
+            let _ = win_fallback.unminimize();
             let _ = win_fallback.show();
+            let _ = win_fallback.set_focus();
         }
     });
     Ok(())

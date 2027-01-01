@@ -255,7 +255,8 @@ pub fn init_app_state(app: &AppHandle) -> Result<AppState, String> {
         }
     }
 
-    let startup_file = extract_image_arg(std::env::args().skip(1));
+    let cwd = std::env::current_dir().ok();
+    let startup_file = extract_image_arg_with_cwd(std::env::args().skip(1), cwd.as_deref());
 
     Ok(AppState {
         db,
@@ -394,19 +395,55 @@ mod tests {
             normalize_dir_for_compare(Path::new("c:\\photos\\trips"))
         );
     }
+
+    #[test]
+    fn extract_image_arg_resolves_relative_path_against_cwd() {
+        let root = std::env::temp_dir().join("photos_arg_cwd_test");
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).expect("create temp dir");
+        let img = root.join("sample.jpg");
+        std::fs::write(&img, b"x").expect("write temp file");
+
+        let found = extract_image_arg_with_cwd(
+            vec!["--flag".to_string(), "sample.jpg".to_string()],
+            Some(&root),
+        );
+        assert_eq!(found, Some(img.to_string_lossy().into_owned()));
+
+        let _ = std::fs::remove_dir_all(&root);
+    }
 }
 
-/// Extract the first CLI argument that points to an existing local file (for Open With / Explorer).
-pub fn extract_image_arg<I: IntoIterator<Item = String>>(args: I) -> Option<String> {
+/// Extract the first CLI argument that points to an existing local file (for Open With / Explorer),
+/// resolving relative paths against `cwd` when supplied.
+pub fn extract_image_arg_with_cwd<I: IntoIterator<Item = String>>(
+    args: I,
+    cwd: Option<&Path>,
+) -> Option<String> {
     for arg in args {
         let trimmed = arg.trim().trim_matches('"');
         if trimmed.is_empty() || trimmed.starts_with('-') {
             continue;
         }
-        let path = PathBuf::from(trimmed);
-        if path.exists() && path.is_file() {
-            return Some(path.to_string_lossy().into_owned());
+        let raw_path = PathBuf::from(trimmed);
+        let candidate = if raw_path.is_absolute() {
+            raw_path
+        } else if let Some(base) = cwd {
+            base.join(raw_path)
+        } else {
+            raw_path
+        };
+        if candidate.exists() && candidate.is_file() {
+            let resolved = std::fs::canonicalize(&candidate).unwrap_or(candidate);
+            let s = resolved.to_string_lossy().into_owned();
+            let clean = s.strip_prefix("\\\\?\\").unwrap_or(&s).to_string();
+            return Some(clean);
         }
     }
     None
+}
+
+/// Extract the first CLI argument that points to an existing local file (for Open With / Explorer).
+pub fn extract_image_arg<I: IntoIterator<Item = String>>(args: I) -> Option<String> {
+    extract_image_arg_with_cwd(args, None)
 }

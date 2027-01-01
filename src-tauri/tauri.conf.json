@@ -47,6 +47,8 @@
       "runtime/ai/onnxruntime.dll": "ai/onnxruntime.dll",
       "runtime/ai/onnxruntime_providers_shared.dll": "ai/onnxruntime_providers_shared.dll",
       "icons/icon.ico": "assets/icon.ico",
+      "icons/file-image.ico": "assets/file-image.ico",
+      "icons/file-video.ico": "assets/file-video.ico",
       "msix/AppxManifest.xml": "msix/AppxManifest.xml",
       "msix/register-win11-menu.ps1": "msix/register-win11-menu.ps1",
       "msix/unregister-win11-menu.ps1": "msix/unregister-win11-menu.ps1"

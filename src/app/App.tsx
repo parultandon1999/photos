@@ -110,20 +110,27 @@ function WorkspaceRouter() {
       .finally(() => setBootResolved(true));
   }, [popoutPath]);
 
-  // Reveal the native window only after boot mode & first clean frame are ready.
+  // Reveal the native window only after boot mode & first clean frame are ready,
+  // with a short timeout backup in case WebView2 throttles requestAnimationFrame while hidden.
   useEffect(() => {
     if (!isTauriEnvironment() || !bootResolved) return;
+    let revealed = false;
+    const reveal = () => {
+      if (revealed) return;
+      revealed = true;
+      const win = getCurrentWindow();
+      void win.show().then(() => win.setFocus()).catch(() => {});
+    };
     let raf1 = 0;
     let raf2 = 0;
     raf1 = window.requestAnimationFrame(() => {
-      raf2 = window.requestAnimationFrame(() => {
-        const win = getCurrentWindow();
-        void win.show().then(() => win.setFocus()).catch(() => {});
-      });
+      raf2 = window.requestAnimationFrame(reveal);
     });
+    const timer = window.setTimeout(reveal, 160);
     return () => {
       window.cancelAnimationFrame(raf1);
       window.cancelAnimationFrame(raf2);
+      window.clearTimeout(timer);
     };
   }, [bootResolved]);
 

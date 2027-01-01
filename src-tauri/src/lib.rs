@@ -14,18 +14,39 @@ use tauri::Manager;
 pub fn run() {
     use tauri::Emitter;
     tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
-            // If launched from Windows Explorer with an image file, open a clean standalone
-            // viewer window directly (never hijack/open the entire Gallery library window).
-            if let Some(path) = commands::library_commands::extract_image_arg(argv.into_iter().skip(1)) {
-                let is_dark = settings::settings_file_path(app)
-                    .map(|p| matches!(settings::load_from_path(&p).theme, settings::ThemeMode::Dark))
-                    .unwrap_or(false);
-                let _ = commands::system_commands::spawn_viewer_window(
-                    app,
-                    std::path::Path::new(&path),
-                    is_dark,
-                );
+        .plugin(tauri_plugin_single_instance::init(|app, argv, cwd| {
+            // Resolve image arg relative to caller's cwd (Explorer/Open With).
+            let cwd_path = std::path::PathBuf::from(&cwd);
+            if let Some(path) = commands::library_commands::extract_image_arg_with_cwd(
+                argv.into_iter().skip(1),
+                if cwd.is_empty() { None } else { Some(cwd_path.as_path()) },
+            ) {
+                let app_handle = app.clone();
+                // NEVER call WebviewWindowBuilder::build() synchronously inside the
+                // single-instance callback on Windows (WndProc re-entrancy can deadlock
+                // or silently drop WebView2 window creation!). Always spawn on a worker thread
+                // with a visible fallback to the main window if spawning ever fails.
+                std::thread::spawn(move || {
+                    let is_dark = settings::settings_file_path(&app_handle)
+                        .map(|p| matches!(settings::load_from_path(&p).theme, settings::ThemeMode::Dark))
+                        .unwrap_or(false);
+                    if let Err(err) = commands::system_commands::spawn_viewer_window(
+                        &app_handle,
+                        std::path::Path::new(&path),
+                        is_dark,
+                    ) {
+                        commands::system_commands::log_launch_error(
+                            &app_handle,
+                            &format!("spawn_viewer_window failed for '{path}': {err}"),
+                        );
+                        if let Some(window) = app_handle.get_webview_window("main") {
+                            let _ = window.unminimize();
+                            let _ = window.show();
+                            let _ = window.set_focus();
+                        }
+                        let _ = app_handle.emit("app:open-file", path);
+                    }
+                });
                 return;
             }
             if let Some(window) = app.get_webview_window("main") {
@@ -33,6 +54,10 @@ pub fn run() {
                 let _ = window.show();
                 let _ = window.set_focus();
                 let _ = app.emit("app:open-gallery", ());
+            } else if let Some((_label, window)) = app.webview_windows().into_iter().next() {
+                let _ = window.unminimize();
+                let _ = window.show();
+                let _ = window.set_focus();
             }
         }))
         .plugin(tauri_plugin_dialog::init())
@@ -41,13 +66,19 @@ pub fn run() {
                 .map_err(|err| Box::new(std::io::Error::other(err)))?;
             app.manage(state);
             if let Some(window) = app.get_webview_window("main") {
-                services::window_chrome::apply_window_chrome(&window, false);
-                // Safety fallback: ensure main window always shows even if WebView is slow.
+                let is_dark = settings::settings_file_path(app.handle())
+                    .map(|p| matches!(settings::load_from_path(&p).theme, settings::ThemeMode::Dark))
+                    .unwrap_or(false);
+                services::window_chrome::apply_window_chrome(&window, is_dark);
+                // Safety fallback: ensure main window always shows & focuses even if WebView2
+                // is slow or throttles requestAnimationFrame while hidden.
                 let win_fallback = window.clone();
                 std::thread::spawn(move || {
-                    std::thread::sleep(std::time::Duration::from_millis(850));
+                    std::thread::sleep(std::time::Duration::from_millis(650));
                     if !win_fallback.is_visible().unwrap_or(true) {
+                        let _ = win_fallback.unminimize();
                         let _ = win_fallback.show();
+                        let _ = win_fallback.set_focus();
                     }
                 });
             }

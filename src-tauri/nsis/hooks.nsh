@@ -55,7 +55,7 @@
   ${EndIf}
 !macroend
 
-; --- Native 64-bit OS Integration ("Open in Photos" + Default Apps + Crisp Shortcut Icons) ---
+; --- Native 64-bit OS Integration ("Open in Photos" + Default Apps + Clean File Icons) ---
 !macro NSIS_HOOK_POSTINSTALL
   SetRegView 64
   ${If} $MultiUser.InstallMode == "AllUsers"
@@ -65,7 +65,10 @@
 
     WriteRegStr HKLM "Software\Classes\Applications\${MAINBINARYNAME}.exe" "FriendlyAppName" "Photos"
     WriteRegStr HKLM "Software\Classes\Applications\${MAINBINARYNAME}.exe\shell\open\command" "" '"$INSTDIR\${MAINBINARYNAME}.exe" "%1"'
-    WriteRegStr HKLM "Software\Classes\Applications\${MAINBINARYNAME}.exe\DefaultIcon" "" "$INSTDIR\assets\icon.ico,0"
+    WriteRegStr HKLM "Software\Classes\Applications\${MAINBINARYNAME}.exe\DefaultIcon" "" "$INSTDIR\assets\file-image.ico,0"
+
+    WriteRegStr HKLM "Software\Classes\Photos.Image\DefaultIcon" "" "$INSTDIR\assets\file-image.ico,0"
+    WriteRegStr HKLM "Software\Classes\Photos.Video\DefaultIcon" "" "$INSTDIR\assets\file-video.ico,0"
 
     WriteRegStr HKLM "Software\Photos\Capabilities" "ApplicationName" "Photos"
     WriteRegStr HKLM "Software\Photos\Capabilities" "ApplicationDescription" "Fast, minimal 64-bit desktop photo viewer and offline editing studio"
@@ -77,12 +80,19 @@
 
     WriteRegStr HKCU "Software\Classes\Applications\${MAINBINARYNAME}.exe" "FriendlyAppName" "Photos"
     WriteRegStr HKCU "Software\Classes\Applications\${MAINBINARYNAME}.exe\shell\open\command" "" '"$INSTDIR\${MAINBINARYNAME}.exe" "%1"'
-    WriteRegStr HKCU "Software\Classes\Applications\${MAINBINARYNAME}.exe\DefaultIcon" "" "$INSTDIR\assets\icon.ico,0"
+    WriteRegStr HKCU "Software\Classes\Applications\${MAINBINARYNAME}.exe\DefaultIcon" "" "$INSTDIR\assets\file-image.ico,0"
+
+    WriteRegStr HKCU "Software\Classes\Photos.Image\DefaultIcon" "" "$INSTDIR\assets\file-image.ico,0"
+    WriteRegStr HKCU "Software\Classes\Photos.Video\DefaultIcon" "" "$INSTDIR\assets\file-video.ico,0"
 
     WriteRegStr HKCU "Software\Photos\Capabilities" "ApplicationName" "Photos"
     WriteRegStr HKCU "Software\Photos\Capabilities" "ApplicationDescription" "Fast, minimal 64-bit desktop photo viewer and offline editing studio"
     WriteRegStr HKCU "Software\RegisteredApplications" "Photos" "Software\Photos\Capabilities"
   ${EndIf}
+  ; Also update HKCU overrides if user previously registered inside the app
+  WriteRegStr HKCU "Software\Classes\Applications\${MAINBINARYNAME}.exe\DefaultIcon" "" "$INSTDIR\assets\file-image.ico,0"
+  WriteRegStr HKCU "Software\Classes\Photos.Image\DefaultIcon" "" "$INSTDIR\assets\file-image.ico,0"
+  WriteRegStr HKCU "Software\Classes\Photos.Video\DefaultIcon" "" "$INSTDIR\assets\file-video.ico,0"
   SetRegView lastused
 
   ${If} $MultiUser.InstallMode == "AllUsers"
@@ -91,12 +101,12 @@
     SetShellVarContext current
   ${EndIf}
 
-  ; Explicitly write Start Menu shortcut with the real icon (avoids broken ",0" IconLocation & stale cache)
+  ; Explicitly write Start Menu shortcut with the real app icon
   CreateDirectory "$SMPROGRAMS\${PRODUCTNAME}"
   Delete "$SMPROGRAMS\${PRODUCTNAME}\${PRODUCTNAME}.lnk"
   CreateShortCut "$SMPROGRAMS\${PRODUCTNAME}\${PRODUCTNAME}.lnk" "$INSTDIR\${MAINBINARYNAME}.exe" "" "$INSTDIR\assets\icon.ico" 0
 
-  ; Always create a crisp Desktop shortcut with the real icon unless /NS was passed
+  ; Always create a crisp Desktop shortcut with the real app icon unless /NS was passed
   ${If} $NoShortcutMode != 1
     Delete "$DESKTOP\${PRODUCTNAME}.lnk"
     CreateShortCut "$DESKTOP\${PRODUCTNAME}.lnk" "$INSTDIR\${MAINBINARYNAME}.exe" "" "$INSTDIR\assets\icon.ico" 0
@@ -111,11 +121,15 @@
   SetRegView 64
   DeleteRegKey HKLM "Software\Classes\SystemFileAssociations\image\shell\OpenInPhotos"
   DeleteRegKey HKLM "Software\Classes\Applications\${MAINBINARYNAME}.exe"
+  DeleteRegKey HKLM "Software\Classes\Photos.Image"
+  DeleteRegKey HKLM "Software\Classes\Photos.Video"
   DeleteRegKey HKLM "Software\Photos"
   DeleteRegValue HKLM "Software\RegisteredApplications" "Photos"
 
   DeleteRegKey HKCU "Software\Classes\SystemFileAssociations\image\shell\OpenInPhotos"
   DeleteRegKey HKCU "Software\Classes\Applications\${MAINBINARYNAME}.exe"
+  DeleteRegKey HKCU "Software\Classes\Photos.Image"
+  DeleteRegKey HKCU "Software\Classes\Photos.Video"
   DeleteRegKey HKCU "Software\Photos"
   DeleteRegValue HKCU "Software\RegisteredApplications" "Photos"
   SetRegView lastused
