@@ -21,18 +21,17 @@ const baseProps = (size: number, className?: string) => ({
   "aria-hidden": true,
 });
 
-/** Square viewfinder brand mark matching the top-left reference logo */
+/** Bespoke architectural viewfinder brand mark for Photos */
 export function BrandMarkIcon({ size = 20, className }: IconProps) {
   return (
-    <svg {...baseProps(size, className)} strokeWidth={1.75}>
-      <path d="M4.5 9V6.8A2.3 2.3 0 0 1 6.8 4.5H9" />
-      <path d="M15 4.5h2.2a2.3 2.3 0 0 1 2.3 2.3V9" />
-      <path d="M19.5 15v2.2a2.3 2.3 0 0 1-2.3 2.3H15" />
-      <path d="M9 19.5H6.8a2.3 2.3 0 0 1-2.3-2.3V15" />
-      <rect x="8.8" y="3.2" width="6.4" height="2.6" rx="1.1" fill="var(--bg-rail)" />
-      <rect x="8.8" y="18.2" width="6.4" height="2.6" rx="1.1" fill="var(--bg-rail)" />
-      <path d="M3.2 8.8v6.4" />
-      <path d="M20.8 8.8v6.4" />
+    <svg {...baseProps(size, className)} strokeWidth={1.65}>
+      <rect x="4" y="4" width="16" height="16" rx="4.5" fill="currentColor" fillOpacity="0.06" stroke="none" />
+      <path d="M4.2 9.4V7a2.8 2.8 0 0 1 2.8-2.8h2.4" />
+      <path d="M14.6 4.2H17A2.8 2.8 0 0 1 19.8 7v2.4" />
+      <path d="M19.8 14.6V17a2.8 2.8 0 0 1-2.8 2.8h-2.4" />
+      <path d="M9.4 19.8H7A2.8 2.8 0 0 1 4.2 17v-2.4" />
+      <circle cx="12" cy="12" r="2.75" fill="currentColor" fillOpacity="0.14" />
+      <circle cx="15.8" cy="8.2" r="0.85" fill="currentColor" stroke="none" />
     </svg>
   );
 }
@@ -40,8 +39,8 @@ export function BrandMarkIcon({ size = 20, className }: IconProps) {
 export function HomeIcon({ size = 20, className }: IconProps) {
   return (
     <svg {...baseProps(size, className)}>
-      <path d="M4 10.6 12 4l8 6.6v8a1.4 1.4 0 0 1-1.4 1.4H5.4A1.4 1.4 0 0 1 4 18.6v-8Z" />
-      <path d="M9.6 20v-5.6a.9.9 0 0 1 .9-.9h3a.9.9 0 0 1 .9.9V20" />
+      <path d="M4.2 10.6 12 4.2l7.8 6.4v7.6a1.8 1.8 0 0 1-1.8 1.8H6a1.8 1.8 0 0 1-1.8-1.8v-7.6Z" fill="currentColor" fillOpacity="0.09" />
+      <path d="M9.5 20v-5.2a1.1 1.1 0 0 1 1.1-1.1h2.8a1.1 1.1 0 0 1 1.1 1.1V20" />
     </svg>
   );
 }
@@ -49,7 +48,7 @@ export function HomeIcon({ size = 20, className }: IconProps) {
 export function HeartIcon({ size = 20, className }: IconProps) {
   return (
     <svg {...baseProps(size, className)}>
-      <path d="M12 19.4s-7-4.35-8.4-8.55A4.65 4.65 0 0 1 12 6.8a4.65 4.65 0 0 1 8.4 4.05C19 15.05 12 19.4 12 19.4Z" />
+      <path d="M12 19.2s-6.8-4.2-8.25-8.35A4.6 4.6 0 0 1 12 6.85a4.6 4.6 0 0 1 8.25 4C18.8 15 12 19.2 12 19.2Z" fill="currentColor" fillOpacity="0.09" />
     </svg>
   );
 }
@@ -57,9 +56,9 @@ export function HeartIcon({ size = 20, className }: IconProps) {
 export function LayersIcon({ size = 20, className }: IconProps) {
   return (
     <svg {...baseProps(size, className)}>
-      <path d="M12 4.2 3.8 8.6 12 13l8.2-4.4L12 4.2Z" />
-      <path d="m3.8 12.6 8.2 4.4 8.2-4.4" />
-      <path d="m3.8 16.4 8.2 4.4 8.2-4.4" />
+      <path d="M12 4.2 3.8 8.5 12 12.8l8.2-4.3L12 4.2Z" fill="currentColor" fillOpacity="0.12" />
+      <path d="m3.8 12.5 8.2 4.3 8.2-4.3" />
+      <path d="m3.8 16.3 8.2 4.2 8.2-4.2" opacity="0.72" />
     </svg>
   );
 }
@@ -67,8 +66,8 @@ export function LayersIcon({ size = 20, className }: IconProps) {
 export function PersonIcon({ size = 20, className }: IconProps) {
   return (
     <svg {...baseProps(size, className)}>
-      <circle cx="12" cy="8.2" r="3.4" />
-      <path d="M5.2 19.4a6.8 6.8 0 0 1 13.6 0" />
+      <circle cx="12" cy="8.1" r="3.45" fill="currentColor" fillOpacity="0.12" />
+      <path d="M5.2 19.4c.55-3.45 3.35-5.6 6.8-5.6s6.25 2.15 6.8 5.6" fill="currentColor" fillOpacity="0.07" />
     </svg>
   );
 }
@@ -76,8 +75,8 @@ export function PersonIcon({ size = 20, className }: IconProps) {
 export function PinIcon({ size = 20, className }: IconProps) {
   return (
     <svg {...baseProps(size, className)}>
-      <path d="M12 20.4s6.4-5.4 6.4-10.6a6.4 6.4 0 1 0-12.8 0c0 5.2 6.4 10.6 6.4 10.6Z" />
-      <circle cx="12" cy="9.8" r="2.3" />
+      <path d="M12 20.4s6.3-5.3 6.3-10.5a6.3 6.3 0 1 0-12.6 0c0 5.2 6.3 10.5 6.3 10.5Z" fill="currentColor" fillOpacity="0.09" />
+      <circle cx="12" cy="9.9" r="2.25" fill="currentColor" fillOpacity="0.18" />
     </svg>
   );
 }
@@ -85,7 +84,16 @@ export function PinIcon({ size = 20, className }: IconProps) {
 export function FolderIcon({ size = 20, className }: IconProps) {
   return (
     <svg {...baseProps(size, className)}>
-      <path d="M3.8 7.6A1.8 1.8 0 0 1 5.6 5.8h4l2 2.2h6.8a1.8 1.8 0 0 1 1.8 1.8v7.8a1.8 1.8 0 0 1-1.8 1.8H5.6a1.8 1.8 0 0 1-1.8-1.8V7.6Z" />
+      <path d="M3.8 7.8A2 2 0 0 1 5.8 5.8h3.7l2 2.2h6.7a2 2 0 0 1 2 2v7.6a2 2 0 0 1-2 2H5.8a2 2 0 0 1-2-2V7.8Z" fill="currentColor" fillOpacity="0.09" />
+      <path d="M3.8 10.6h16.4" opacity="0.45" />
+    </svg>
+  );
+}
+
+export function CommandIcon({ size = 18, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <path d="M18 3a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3H6a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3V6a3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3h12a3 3 0 0 0 3-3 3 3 0 0 0-3-3Z" />
     </svg>
   );
 }

@@ -5,6 +5,7 @@ import { TitleBar } from "@/components/TitleBar";
 import { Sidebar } from "@/components/Sidebar";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { CommandPalette } from "@/components/CommandPalette";
+import { LaunchSplash } from "@/components/LaunchSplash";
 import { GalleryView } from "@/features/gallery/GalleryView";
 import { FavoritesView } from "@/features/favorites/FavoritesView";
 import { AlbumsView } from "@/features/albums/AlbumsView";
@@ -28,6 +29,7 @@ function WorkspaceRouter() {
     openImageViewer,
     scanProgress,
     cancelScan,
+    settingsReady,
   } = useAppStore();
 
   const [isDragOver, setIsDragOver] = useState(false);
@@ -143,8 +145,9 @@ function WorkspaceRouter() {
 
   return (
     <div className="app-shell">
+      <LaunchSplash ready={settingsReady} />
       <TitleBar />
-      <Sidebar />
+      <Sidebar onOpenCommand={() => setCommandOpen(true)} />
       <main className="workspace">
         <ErrorBoundary>{renderView()}</ErrorBoundary>
       </main>

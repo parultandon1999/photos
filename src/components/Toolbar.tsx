@@ -105,7 +105,7 @@ export function Toolbar() {
         )}
       </div>
 
-      <Tooltip label={viewMode === "grid" ? "Switch to list view" : "Switch to grid view"}>
+      <Tooltip label={viewMode === "grid" ? "List view" : "Grid view"}>
         <button
           type="button"
           className="icon-btn"

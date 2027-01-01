@@ -859,7 +859,7 @@ export function ImageViewer() {
     >
       <div className="viewer-topbar">
         <div className="viewer-topbar-left">
-          <Tooltip label="Back to library (Esc)">
+          <Tooltip label="Back to library" shortcut="Esc">
             <button type="button" className="icon-btn" onClick={() => void handleClose()} aria-label="Close viewer">
               <ArrowLeftIcon size={17} />
             </button>
@@ -969,7 +969,7 @@ export function ImageViewer() {
               </button>
             </Tooltip>
           )}
-          <Tooltip label="Edit adjustments (E)">
+          <Tooltip label="Studio editor" shortcut="E">
             <button
               type="button"
               className={cn("icon-btn", showEditor && "icon-btn--active")}
@@ -984,7 +984,7 @@ export function ImageViewer() {
             </button>
           </Tooltip>
           {libraryItem && (
-            <Tooltip label={libraryItem.isFavorite ? "Remove favorite (L)" : "Favorite (L)"}>
+            <Tooltip label={libraryItem.isFavorite ? "Remove favorite" : "Favorite"} shortcut="L">
               <button
                 type="button"
                 className="icon-btn"
@@ -1007,7 +1007,7 @@ export function ImageViewer() {
               <FolderOpenIcon size={16} />
             </button>
           </Tooltip>
-          <Tooltip label="Image info & histogram (I)">
+          <Tooltip label="Info & OCR" shortcut="I">
             <button
               type="button"
               className={cn("icon-btn", showInfo && "icon-btn--active")}
@@ -1021,7 +1021,7 @@ export function ImageViewer() {
               <InfoIcon size={17} />
             </button>
           </Tooltip>
-          <Tooltip label={isFullscreen ? "Exit fullscreen (F)" : "Fullscreen (F)"}>
+          <Tooltip label={isFullscreen ? "Exit fullscreen" : "Fullscreen"} shortcut="F">
             <button
               type="button"
               className="icon-btn"
@@ -1172,28 +1172,30 @@ export function ImageViewer() {
               onPointerDown={(e) => e.stopPropagation()}
               onDoubleClick={(e) => e.stopPropagation()}
             >
-              <Tooltip label="Zoom out (-)">
+              <Tooltip label="Zoom out" shortcut="-" placement="top">
                 <button type="button" className="viewer-ctrl-btn" onClick={() => zoomBy(0.8)} aria-label="Zoom out">
                   <ZoomOutIcon size={16} />
                 </button>
               </Tooltip>
-              <button
-                type="button"
-                className="viewer-ctrl-btn viewer-zoom-readout"
-                onClick={() => {
-                  setFitMode("fit");
-                  setPan({ x: 0, y: 0 });
-                }}
-              >
-                {Math.round(zoom * 100)}%
-              </button>
-              <Tooltip label="Zoom in (+)">
+              <Tooltip label="Reset to fit" shortcut="0" placement="top">
+                <button
+                  type="button"
+                  className="viewer-ctrl-btn viewer-zoom-readout"
+                  onClick={() => {
+                    setFitMode("fit");
+                    setPan({ x: 0, y: 0 });
+                  }}
+                >
+                  {Math.round(zoom * 100)}%
+                </button>
+              </Tooltip>
+              <Tooltip label="Zoom in" shortcut="+" placement="top">
                 <button type="button" className="viewer-ctrl-btn" onClick={() => zoomBy(1.25)} aria-label="Zoom in">
                   <ZoomInIcon size={16} />
                 </button>
               </Tooltip>
               <div className="viewer-ctrl-divider" />
-              <Tooltip label="Fit window (0)">
+              <Tooltip label="Fit window" shortcut="0" placement="top">
                 <button
                   type="button"
                   className={cn("viewer-ctrl-btn", fitMode === "fit" && "viewer-ctrl-btn--active")}
@@ -1205,7 +1207,7 @@ export function ImageViewer() {
                   <FitScreenIcon size={16} />
                 </button>
               </Tooltip>
-              <Tooltip label="Fit width">
+              <Tooltip label="Fit width" placement="top">
                 <button
                   type="button"
                   className={cn("viewer-ctrl-btn", fitMode === "width" && "viewer-ctrl-btn--active")}
@@ -1217,7 +1219,7 @@ export function ImageViewer() {
                   <FitWidthIcon size={16} />
                 </button>
               </Tooltip>
-              <Tooltip label="Fit height">
+              <Tooltip label="Fit height" placement="top">
                 <button
                   type="button"
                   className={cn("viewer-ctrl-btn", fitMode === "height" && "viewer-ctrl-btn--active")}
@@ -1229,7 +1231,7 @@ export function ImageViewer() {
                   <FitHeightIcon size={16} />
                 </button>
               </Tooltip>
-              <Tooltip label="Actual size (1)">
+              <Tooltip label="Actual size" shortcut="1" placement="top">
                 <button
                   type="button"
                   className={cn("viewer-ctrl-btn", fitMode === "actual" && "viewer-ctrl-btn--active")}
@@ -1242,17 +1244,17 @@ export function ImageViewer() {
                 </button>
               </Tooltip>
               <div className="viewer-ctrl-divider" />
-              <Tooltip label="Rotate left">
+              <Tooltip label="Rotate left" shortcut="Shift+R" placement="top">
                 <button type="button" className="viewer-ctrl-btn" onClick={() => setRotation((prev) => prev - 90)}>
                   <RotateLeftIcon size={16} />
                 </button>
               </Tooltip>
-              <Tooltip label="Rotate right">
+              <Tooltip label="Rotate right" shortcut="R" placement="top">
                 <button type="button" className="viewer-ctrl-btn" onClick={() => setRotation((prev) => prev + 90)}>
                   <RotateRightIcon size={16} />
                 </button>
               </Tooltip>
-              <Tooltip label="Flip horizontal">
+              <Tooltip label="Flip horizontal" shortcut="H" placement="top">
                 <button
                   type="button"
                   className={cn("viewer-ctrl-btn", flipX && "viewer-ctrl-btn--active")}
@@ -1261,7 +1263,7 @@ export function ImageViewer() {
                   <FlipHorizontalIcon size={16} />
                 </button>
               </Tooltip>
-              <Tooltip label="Flip vertical">
+              <Tooltip label="Flip vertical" shortcut="V" placement="top">
                 <button
                   type="button"
                   className={cn("viewer-ctrl-btn", flipY && "viewer-ctrl-btn--active")}

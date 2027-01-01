@@ -10,6 +10,7 @@ import "@/styles/organization.css";
 import "@/styles/advanced.css";
 import "@/styles/extras.css";
 import "@/styles/studio.css";
+import "@/styles/signature.css";
 import "@/styles/responsive.css";
 import { App } from "@/app/App";
 

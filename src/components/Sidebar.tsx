@@ -1,5 +1,6 @@
 import { ReactNode } from "react";
 import {
+  CommandIcon,
   FolderIcon,
   HeartIcon,
   HomeIcon,
@@ -28,7 +29,11 @@ const PRIMARY_ITEMS: NavItemConfig[] = [
   { id: "folders", label: "Folders", icon: <FolderIcon size={20} /> },
 ];
 
-export function Sidebar() {
+interface SidebarProps {
+  onOpenCommand: () => void;
+}
+
+export function Sidebar({ onOpenCommand }: SidebarProps) {
   const { activeSection, setActiveSection } = useAppStore();
 
   return (
@@ -53,6 +58,16 @@ export function Sidebar() {
       </div>
 
       <div className="sidebar-footer">
+        <Tooltip label="Command palette" shortcut="Ctrl+K" placement="right">
+          <button
+            type="button"
+            className="nav-item"
+            onClick={onOpenCommand}
+            aria-label="Open command palette"
+          >
+            <CommandIcon size={18} />
+          </button>
+        </Tooltip>
         <div className="sidebar-divider" aria-hidden="true" />
         <Tooltip label="Settings" placement="right">
           <button
