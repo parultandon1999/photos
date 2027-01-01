@@ -8,6 +8,7 @@ import "@/styles/viewer.css";
 import "@/styles/gallery.css";
 import "@/styles/organization.css";
 import "@/styles/advanced.css";
+import "@/styles/responsive.css";
 import { App } from "@/app/App";
 
 const rootElement = document.getElementById("root");

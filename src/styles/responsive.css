@@ -1,0 +1,245 @@
+/* Comprehensive Responsive & Adaptive Rules
+ * Handles narrow snapped windows (520px+), tablets/laptops, standard desktops, and 4K/ultrawide monitors.
+ */
+
+/* Fluid Settings container */
+.settings-container {
+  max-width: min(840px, 100%);
+}
+
+/* Fluid Sidebar protection for short laptop viewports */
+.sidebar {
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: none;
+}
+
+.sidebar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Flexible search pill */
+.search-pill {
+  width: clamp(140px, 22vw, 260px);
+}
+
+/* Smooth wrap protection on segmented controls */
+.segmented {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+
+/* Viewer bottom floating pill never clips off-screen */
+.viewer-controls {
+  max-width: calc(100% - 24px);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.viewer-controls::-webkit-scrollbar {
+  display: none;
+}
+
+/* Viewer topbar truncation */
+.viewer-topbar-left {
+  flex: 1;
+  min-width: 0;
+}
+
+.viewer-filename {
+  max-width: 100%;
+  min-width: 0;
+}
+
+/* Tablet / Split-screen Desktop (<= 960px) */
+@media (max-width: 960px) {
+  :root {
+    --sidebar-width: 60px;
+    --workspace-pad-x: 22px;
+    --workspace-pad-top: 14px;
+    --nav-pill-w: 44px;
+    --nav-pill-h: 34px;
+  }
+
+  .page-header {
+    margin-bottom: var(--space-5);
+    gap: var(--space-4);
+  }
+
+  .page-title {
+    font-size: 24px;
+  }
+
+  /* Inspector & Editor slide cleanly over the image stage instead of crushing it */
+  .metadata-panel,
+  .editor-panel {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 12;
+    width: min(312px, 88vw);
+    box-shadow: var(--shadow-popover);
+  }
+
+  .viewer-topbar {
+    padding: 0 12px;
+    gap: 8px;
+  }
+
+  .viewer-counter {
+    display: none;
+  }
+
+  .viewer-nav-btn {
+    width: 36px;
+    height: 36px;
+  }
+
+  .viewer-nav-btn--prev {
+    left: 10px;
+  }
+
+  .viewer-nav-btn--next {
+    right: 10px;
+  }
+}
+
+/* Narrow Snapped Window / Small Screen (<= 720px) */
+@media (max-width: 720px) {
+  :root {
+    --sidebar-width: 54px;
+    --workspace-pad-x: 16px;
+    --workspace-pad-top: 12px;
+    --workspace-pad-bottom: 24px;
+    --nav-item-gap: 6px;
+    --nav-pill-w: 40px;
+    --nav-pill-h: 32px;
+  }
+
+  /* Stack header & toolbar cleanly */
+  .page-header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+
+  .toolbar {
+    width: 100%;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .search-pill {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+  }
+
+  .search-pill-hint {
+    display: none;
+  }
+
+  /* Stack settings rows gracefully */
+  .settings-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .range-control {
+    width: 100%;
+    max-width: 280px;
+  }
+
+  /* Folder cards wrap actions nicely */
+  .folder-card {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 14px 16px;
+  }
+
+  .folder-card-actions {
+    align-self: flex-end;
+  }
+
+  /* Compare stacks vertically on narrow/portrait windows */
+  .compare-panes {
+    grid-template-columns: 1fr;
+    grid-template-rows: 1fr 1fr;
+  }
+
+  .viewer-badge--warn span {
+    display: none;
+  }
+
+  .viewer-topbar-right {
+    gap: 2px;
+  }
+
+  .viewer-topbar .icon-btn {
+    width: 32px;
+    height: 32px;
+  }
+
+  .scan-banner {
+    left: 16px;
+    right: 16px;
+    width: auto;
+    bottom: 14px;
+  }
+
+  .albums-grid {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 12px;
+  }
+
+  .smart-strip {
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  }
+}
+
+/* Short viewport heights (e.g. half-height snapped desktop window) */
+@media (max-height: 600px) {
+  .sidebar {
+    padding: 10px 0 12px;
+  }
+
+  .sidebar-group {
+    gap: 4px;
+  }
+
+  .sidebar-footer {
+    gap: 8px;
+  }
+
+  .viewer-topbar {
+    height: 44px;
+  }
+
+  .viewer-controls {
+    bottom: 10px;
+    padding: 4px 6px;
+  }
+
+  .empty-state {
+    min-height: 220px;
+    padding: 24px 16px;
+  }
+}
+
+/* Wide / 4K / Ultrawide Monitors (>= 1800px) */
+@media (min-width: 1800px) {
+  :root {
+    --workspace-pad-x: 56px;
+  }
+
+  .page-title {
+    font-size: 32px;
+  }
+
+  .search-pill {
+    width: 300px;
+  }
+}
