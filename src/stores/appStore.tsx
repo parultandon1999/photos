@@ -29,6 +29,7 @@ import {
 import {
   addItemsToAlbum,
   addLibraryFolder,
+  autoIndexImageFolder,
   cancelLibraryScan,
   clearThumbnailCache,
   createAlbum,
@@ -329,11 +330,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
             }
           })
           .catch(() => {});
+
+        // Automatically index the image's parent folder into the library if not already covered.
+        autoIndexImageFolder(target)
+          .then((added) => {
+            if (added) {
+              void refreshLibrary();
+            }
+          })
+          .catch(() => {});
       } catch (err) {
         showToast(err instanceof Error ? err.message : "Could not open image.");
       }
     },
-    [showToast]
+    [showToast, refreshLibrary]
   );
 
   const openFromLibraryList = useCallback((path: string, siblingPaths: string[]) => {

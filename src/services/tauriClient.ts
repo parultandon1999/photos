@@ -186,6 +186,11 @@ export async function addLibraryFolder(path: string): Promise<LibraryFolder> {
   return invoke<LibraryFolder>("add_library_folder", { path });
 }
 
+export async function autoIndexImageFolder(imagePath: string): Promise<LibraryFolder | null> {
+  if (!isTauriEnvironment()) return null;
+  return invoke<LibraryFolder | null>("auto_index_image_folder", { imagePath });
+}
+
 export async function listLibraryFolders(): Promise<LibraryFolder[]> {
   if (!isTauriEnvironment()) return [];
   return invoke<LibraryFolder[]>("list_library_folders");

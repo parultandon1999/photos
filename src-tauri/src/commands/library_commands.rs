@@ -4,7 +4,7 @@ use crate::services::indexer::scan_folder;
 use crate::services::watcher::FolderWatcher;
 use crate::services::ScanController;
 use crate::thumbnails::{cache_size_bytes, clear_cache, compute_thumb_key, get_or_generate_thumbnail};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use tauri::ipc::Response;
 use tauri::{AppHandle, Manager, State};
@@ -214,6 +214,47 @@ pub fn init_app_state(app: &AppHandle) -> Result<AppState, String> {
     let scan_controller = ScanController::default();
     let watcher = FolderWatcher::start(app.clone(), Arc::clone(&db), scan_controller.clone());
 
+    // First-run discovery: automatically find and index Windows Pictures folders
+    // (including OneDrive\Pictures if present) so photos appear immediately on launch.
+    if db.list_folders().map(|f| f.is_empty()).unwrap_or(false) {
+        let defaults = discover_default_picture_dirs(app);
+        let mut added = Vec::new();
+        for dir in defaults {
+            let label = dir
+                .file_name()
+                .map(|s| s.to_string_lossy().into_owned())
+                .filter(|s| !s.is_empty())
+                .unwrap_or_else(|| "Pictures".to_string());
+            let dir_str = dir.to_string_lossy().into_owned();
+            if let Ok(folder) = db.add_or_get_folder(&dir_str, &label) {
+                added.push(folder);
+            }
+        }
+        if !added.is_empty() {
+            watcher.sync_folders(&db);
+            let db_bg = Arc::clone(&db);
+            let cancel = scan_controller.flag();
+            let app_bg = app.clone();
+            tauri::async_runtime::spawn_blocking(move || {
+                // Brief pause so the WebView finishes mounting progress listeners.
+                std::thread::sleep(std::time::Duration::from_millis(650));
+                for folder in added {
+                    if cancel.load(std::sync::atomic::Ordering::Relaxed) {
+                        break;
+                    }
+                    let _ = scan_folder(
+                        &app_bg,
+                        &db_bg,
+                        folder.id,
+                        &PathBuf::from(&folder.path),
+                        &folder.label,
+                        &cancel,
+                    );
+                }
+            });
+        }
+    }
+
     let startup_file = extract_image_arg(std::env::args().skip(1));
 
     Ok(AppState {
@@ -223,6 +264,136 @@ pub fn init_app_state(app: &AppHandle) -> Result<AppState, String> {
         watcher,
         startup_file: Mutex::new(startup_file),
     })
+}
+
+/// Automatically add and scan the parent folder of an opened image if it isn't
+/// already covered by an indexed folder (skips drive roots and bare user home).
+#[tauri::command]
+pub async fn auto_index_image_folder(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    image_path: String,
+) -> Result<Option<LibraryFolder>, String> {
+    let img_path = PathBuf::from(image_path.trim());
+    let Some(parent) = img_path.parent().map(|p| p.to_path_buf()) else {
+        return Ok(None);
+    };
+    if !parent.exists() || !parent.is_dir() || !is_safe_auto_index_dir(&parent) {
+        return Ok(None);
+    }
+
+    let existing = state.db.list_folders()?;
+    let norm_parent = normalize_dir_for_compare(&parent);
+    let already_covered = existing.iter().any(|f| {
+        let norm_existing = normalize_dir_for_compare(Path::new(&f.path));
+        norm_parent == norm_existing || norm_parent.starts_with(&format!("{norm_existing}\\"))
+    });
+    if already_covered {
+        return Ok(None);
+    }
+
+    let parent_str = parent.to_string_lossy().into_owned();
+    let label = parent
+        .file_name()
+        .map(|s| s.to_string_lossy().into_owned())
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| parent_str.clone());
+
+    let folder = state.db.add_or_get_folder(&parent_str, &label)?;
+    state.watcher.sync_folders(&state.db);
+
+    let db = Arc::clone(&state.db);
+    let controller = state.scan_controller.clone();
+    controller.reset();
+    let cancel = controller.flag();
+    let folder_clone = folder.clone();
+    let app_clone = app.clone();
+
+    tauri::async_runtime::spawn_blocking(move || {
+        let _ = scan_folder(
+            &app_clone,
+            &db,
+            folder_clone.id,
+            &PathBuf::from(&folder_clone.path),
+            &folder_clone.label,
+            &cancel,
+        );
+    });
+
+    Ok(Some(folder))
+}
+
+fn normalize_dir_for_compare(path: &Path) -> String {
+    let resolved = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+    let s = resolved.to_string_lossy().replace('/', "\\");
+    let stripped = s.strip_prefix("\\\\?\\").unwrap_or(&s);
+    stripped.trim_end_matches('\\').to_lowercase()
+}
+
+fn is_safe_auto_index_dir(dir: &Path) -> bool {
+    // Reject bare drive roots like `C:\`
+    let mut comps = dir.components().peekable();
+    let count = dir.components().count();
+    if count <= 2 {
+        return false;
+    }
+    let _ = comps.next();
+    // Reject bare user home directory (`C:\Users\<name>`)
+    if let Ok(home) = std::env::var("USERPROFILE") {
+        if normalize_dir_for_compare(dir) == normalize_dir_for_compare(Path::new(&home)) {
+            return false;
+        }
+    }
+    true
+}
+
+fn discover_default_picture_dirs(app: &AppHandle) -> Vec<PathBuf> {
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    if let Ok(pic) = app.path().picture_dir() {
+        candidates.push(pic);
+    }
+    if let Ok(profile) = std::env::var("USERPROFILE") {
+        let base = PathBuf::from(profile);
+        candidates.push(base.join("Pictures"));
+        candidates.push(base.join("OneDrive").join("Pictures"));
+    }
+    for env_key in ["OneDrive", "OneDriveConsumer", "OneDriveCommercial"] {
+        if let Ok(od) = std::env::var(env_key) {
+            candidates.push(PathBuf::from(od).join("Pictures"));
+        }
+    }
+
+    let mut seen = std::collections::HashSet::new();
+    let mut result = Vec::new();
+    for dir in candidates {
+        if dir.exists() && dir.is_dir() && is_safe_auto_index_dir(&dir) {
+            let key = normalize_dir_for_compare(&dir);
+            if seen.insert(key) {
+                result.push(dir);
+            }
+        }
+    }
+    result
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn safe_auto_index_rejects_drive_root_and_accepts_subfolders() {
+        assert!(!is_safe_auto_index_dir(Path::new("C:\\")));
+        assert!(is_safe_auto_index_dir(Path::new("C:\\Users\\Alice\\Pictures")));
+        assert!(is_safe_auto_index_dir(Path::new("D:\\Photos\\Vacation")));
+    }
+
+    #[test]
+    fn normalize_dir_strips_trailing_slashes_and_case() {
+        assert_eq!(
+            normalize_dir_for_compare(Path::new("C:/Photos/Trips/")),
+            normalize_dir_for_compare(Path::new("c:\\photos\\trips"))
+        );
+    }
 }
 
 /// Extract the first CLI argument that points to an existing local file (for Open With / Explorer).

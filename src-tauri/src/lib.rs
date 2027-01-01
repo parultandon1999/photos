@@ -44,6 +44,7 @@ pub fn run() {
             commands::image_commands::get_image_histogram,
             commands::image_commands::list_sibling_images,
             commands::library_commands::add_library_folder,
+            commands::library_commands::auto_index_image_folder,
             commands::library_commands::list_library_folders,
             commands::library_commands::remove_library_folder,
             commands::library_commands::rescan_folder,
