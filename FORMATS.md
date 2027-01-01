@@ -25,6 +25,7 @@ Photos uses **magic-byte signature detection** (`src-tauri/src/image_engine/form
 | **HEIC / HEIF** | `.heic`, `.heif`, `.hif` | **Windows WIC** | Uses Microsoft HEIF Image Extension (built into most Win 11 PCs) |
 | **AVIF** | `.avif` | **Windows WIC** | Uses Microsoft AV1 Video Extension |
 | **Camera RAW** | `.cr2`, `.cr3`, `.nef`, `.nrw`, `.arw`, `.dng`, `.raf`, `.orf`, `.rw2`, `.pef` | **Windows WIC + Embedded JPEG Preview** | Uses Microsoft Raw Image Extension when installed; falls back to pure-Rust embedded JPEG preview extraction (`raw_preview.rs`) |
+| **Video** | `.mp4`, `.m4v`, `.mov`, `.webm`, `.mkv`, `.avi` | **WebView2 Native + Windows Shell Thumbnails** | Range-streamed playback via Tauri `assetProtocol` + poster frames via `IShellItemImageFactory` |
 
 ## Recognized (Requires External Tool)
 

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { DownloadIcon, RedoIcon, UndoIcon } from "@/components/Icons";
+import { CropIcon, DownloadIcon, RedoIcon, UndoIcon } from "@/components/Icons";
 import { Tooltip } from "@/components/Tooltip";
 import { exportEditedImage, pickExportPath } from "@/services/tauriClient";
 import { DEFAULT_EDIT_RECIPE, EditRecipe } from "@/types";
@@ -19,6 +19,8 @@ interface EditorPanelProps {
   onSaveRecipe?: () => void;
   onToast: (message: string) => void;
   imageAspect?: number;
+  cropMode: boolean;
+  onToggleCropMode: () => void;
 }
 
 const SLIDERS: Array<{
@@ -71,6 +73,8 @@ export function EditorPanel({
   onSaveRecipe,
   onToast,
   imageAspect = 1.5,
+  cropMode,
+  onToggleCropMode,
 }: EditorPanelProps) {
   const [exportFormat, setExportFormat] = useState<"jpeg" | "png" | "webp">("jpeg");
   const [quality, setQuality] = useState(90);
@@ -174,7 +178,20 @@ export function EditorPanel({
       </div>
 
       <div className="metadata-group">
-        <div className="metadata-group-label">Crop Ratio</div>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", paddingBottom: 4, borderBottom: "1px solid var(--border-subtle)" }}>
+          <span style={{ fontSize: "var(--text-xs)", fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.06em", color: "var(--text-muted)" }}>
+            Crop
+          </span>
+          <button
+            type="button"
+            className={cn("filter-chip", cropMode && "filter-chip--active")}
+            style={{ display: "inline-flex", alignItems: "center", gap: 5 }}
+            onClick={onToggleCropMode}
+          >
+            <CropIcon size={12} />
+            <span>{cropMode ? "Done cropping" : "Interactive crop"}</span>
+          </button>
+        </div>
         <div className="crop-presets">
           {CROP_PRESETS.map((preset) => {
             const active =

@@ -3,7 +3,9 @@ import { FolderIcon, HomeIcon, ImageIcon } from "@/components/Icons";
 import { Toolbar } from "@/components/Toolbar";
 import { AdaptiveGrid } from "@/features/gallery/AdaptiveGrid";
 import { MediaListView } from "@/features/gallery/MediaListView";
+import { BatchActionBar } from "@/components/BatchActionBar";
 import { useItemActions } from "@/hooks/useItemActions";
+import { useMultiSelect } from "@/hooks/useMultiSelect";
 import { useAppStore } from "@/stores/appStore";
 import { MediaItem } from "@/types";
 import { groupItemsByDate } from "@/utils/formatters";
@@ -22,9 +24,11 @@ export function GalleryView() {
     openImageViewer,
     openFromLibraryList,
     toggleFavorite,
+    viewerPath,
   } = useAppStore();
 
   const { openContextMenu, renderOverlays } = useItemActions();
+  const { selectedIds, toggleOne, clearSelection } = useMultiSelect(libraryItems, !viewerPath);
 
   const densityGap =
     settings.density === "compact" ? 6 : settings.density === "spacious" ? 14 : 10;
@@ -121,6 +125,8 @@ export function GalleryView() {
                 onOpenItem={handleOpenItem}
                 onToggleFavorite={(item) => void toggleFavorite(item)}
                 onContextMenuItem={openContextMenu}
+                selectedIds={selectedIds}
+                onToggleSelect={toggleOne}
               />
             </div>
           ))}
@@ -134,10 +140,13 @@ export function GalleryView() {
             onOpenItem={handleOpenItem}
             onToggleFavorite={(item) => void toggleFavorite(item)}
             onContextMenuItem={openContextMenu}
+            selectedIds={selectedIds}
+            onToggleSelect={toggleOne}
           />
         </div>
       )}
 
+      <BatchActionBar selectedIds={selectedIds} onClear={clearSelection} />
       {renderOverlays(siblingPaths)}
     </section>
   );

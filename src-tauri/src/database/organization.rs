@@ -311,6 +311,79 @@ impl Database {
         .map_err(|err| format!("Failed to delete edit recipe: {err}"))?;
         Ok(())
     }
+
+    pub fn batch_set_favorite(&self, item_ids: &[i64], is_favorite: bool) -> Result<(), String> {
+        if item_ids.is_empty() {
+            return Ok(());
+        }
+        let conn = self.conn.lock().map_err(|_| "Database lock poisoned".to_string())?;
+        let tx = conn
+            .unchecked_transaction()
+            .map_err(|err| format!("Batch favorite tx failed: {err}"))?;
+        {
+            let mut stmt = tx
+                .prepare_cached("UPDATE media_items SET is_favorite = ?1 WHERE id = ?2")
+                .map_err(|err| format!("Batch favorite prep failed: {err}"))?;
+            let val = if is_favorite { 1i64 } else { 0i64 };
+            for id in item_ids {
+                stmt.execute(params![val, id])
+                    .map_err(|err| format!("Batch favorite exec failed: {err}"))?;
+            }
+        }
+        tx.commit().map_err(|err| format!("Batch favorite commit failed: {err}"))?;
+        Ok(())
+    }
+
+    pub fn set_face_count(&self, item_id: i64, count: i64) -> Result<(), String> {
+        let conn = self.conn.lock().map_err(|_| "Database lock poisoned".to_string())?;
+        conn.execute(
+            "UPDATE media_items SET face_count = ?1 WHERE id = ?2",
+            params![count, item_id],
+        )
+        .map_err(|err| format!("Failed to save face count: {err}"))?;
+        Ok(())
+    }
+
+    pub fn get_people_counts(&self) -> Result<crate::database::models::PeopleCounts, String> {
+        let conn = self.conn.lock().map_err(|_| "Database lock poisoned".to_string())?;
+        let any_people: i64 = conn
+            .query_row("SELECT COUNT(*) FROM media_items WHERE COALESCE(face_count, 0) >= 1", [], |r| r.get(0))
+            .map_err(|e| e.to_string())?;
+        let portraits: i64 = conn
+            .query_row("SELECT COUNT(*) FROM media_items WHERE face_count = 1", [], |r| r.get(0))
+            .map_err(|e| e.to_string())?;
+        let groups: i64 = conn
+            .query_row("SELECT COUNT(*) FROM media_items WHERE COALESCE(face_count, 0) >= 2", [], |r| r.get(0))
+            .map_err(|e| e.to_string())?;
+        let unscanned: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM media_items WHERE face_count IS NULL AND format_id NOT IN ('mp4','mov','mkv','webm','avi','svg')",
+                [],
+                |r| r.get(0),
+            )
+            .map_err(|e| e.to_string())?;
+        Ok(crate::database::models::PeopleCounts {
+            any_people,
+            portraits,
+            groups,
+            unscanned,
+        })
+    }
+
+    pub fn list_unscanned_face_items(&self) -> Result<Vec<(i64, String)>, String> {
+        let conn = self.conn.lock().map_err(|_| "Database lock poisoned".to_string())?;
+        let mut stmt = conn
+            .prepare(
+                "SELECT id, path FROM media_items
+                 WHERE face_count IS NULL AND format_id NOT IN ('mp4','mov','mkv','webm','avi','svg')
+                 LIMIT 1000",
+            )
+            .map_err(|e| e.to_string())?;
+        let rows = stmt
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+            .map_err(|e| e.to_string())?;
+        rows.collect::<Result<Vec<_>, _>>().map_err(|e| e.to_string())
+    }
 }
 
 #[cfg(test)]

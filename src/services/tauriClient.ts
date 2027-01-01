@@ -14,6 +14,8 @@ import {
   LibraryQuery,
   LibraryQueryResult,
   LibraryStats,
+  OcrResult,
+  PeopleCounts,
   SmartCollectionCounts,
   WindowsIntegrationStatus,
 } from "@/types";
@@ -119,6 +121,12 @@ export async function pickImageFile(): Promise<string | null> {
           "orf",
           "rw2",
           "pef",
+          "mp4",
+          "m4v",
+          "mov",
+          "webm",
+          "mkv",
+          "avi",
         ],
       },
       {
@@ -353,4 +361,38 @@ export async function setAsWallpaper(path: string): Promise<void> {
 
 export async function printImage(path: string): Promise<void> {
   return invoke<void>("print_image", { path });
+}
+
+/* Items 5–10 — Animated Media, OCR, Offline Face Detection & Batch Operations */
+export async function readAnimatedMediaBlobUrl(path: string, mimeType: string): Promise<string> {
+  const bytes = await invoke<ArrayBuffer>("read_raw_media_bytes", { path });
+  const blob = new Blob([bytes], { type: mimeType });
+  return URL.createObjectURL(blob);
+}
+
+export async function extractOcrText(path: string): Promise<OcrResult> {
+  return invoke<OcrResult>("extract_ocr_text", { path });
+}
+
+export async function getPeopleCounts(): Promise<PeopleCounts> {
+  if (!isTauriEnvironment()) {
+    return { anyPeople: 0, portraits: 0, groups: 0, unscanned: 0 };
+  }
+  return invoke<PeopleCounts>("get_people_counts");
+}
+
+export async function scanFacesInLibrary(): Promise<void> {
+  return invoke<void>("scan_faces_in_library");
+}
+
+export async function batchSetFavorite(itemIds: number[], isFavorite: boolean): Promise<void> {
+  return invoke<void>("batch_set_favorite", { itemIds, isFavorite });
+}
+
+export async function batchTrashFiles(itemIds: number[]): Promise<number> {
+  return invoke<number>("batch_trash_files", { itemIds });
+}
+
+export async function batchExportCopies(itemIds: number[], destDir: string): Promise<number> {
+  return invoke<number>("batch_export_copies", { itemIds, destDir });
 }

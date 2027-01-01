@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { convertFileSrc } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   ArrowLeftIcon,
@@ -24,6 +25,7 @@ import {
   RotateLeftIcon,
   RotateRightIcon,
   SlidersIcon,
+  TextScanIcon,
   WallpaperIcon,
   WarningIcon,
   ZoomInIcon,
@@ -31,17 +33,20 @@ import {
 } from "@/components/Icons";
 import { Tooltip } from "@/components/Tooltip";
 import { CompareOverlay } from "@/features/comparison/CompareOverlay";
+import { CropOverlay } from "@/features/editor/CropOverlay";
 import { EditorPanel, computeRecipeCssFilter } from "@/features/editor/EditorPanel";
 import { MetadataPanel } from "@/features/metadata/MetadataPanel";
 import { FilmstripBar } from "@/features/viewer/FilmstripBar";
 import {
   copyImageToClipboard,
   decodeImageToBlobUrl,
+  extractOcrText,
   getImageHistogram,
   inspectImage,
   isTauriEnvironment,
   loadEditRecipe,
   printImage,
+  readAnimatedMediaBlobUrl,
   resetEditRecipe,
   saveEditRecipe,
   setAsWallpaper,
@@ -53,6 +58,7 @@ import {
   EditRecipe,
   HistogramData,
   ImageInspection,
+  OcrResult,
 } from "@/types";
 import { cn } from "@/utils/cn";
 
@@ -101,9 +107,13 @@ export function ImageViewer() {
 
   const [showInfo, setShowInfo] = useState(false);
   const [showEditor, setShowEditor] = useState(false);
+  const [cropMode, setCropMode] = useState(false);
+  const [cropImageRect, setCropImageRect] = useState({ left: 0, top: 0, width: 0, height: 0 });
   const [showFilmstrip, setShowFilmstrip] = useState(true);
   const [compareOpen, setCompareOpen] = useState(false);
   const [slideshowActive, setSlideshowActive] = useState(false);
+  const [ocrResult, setOcrResult] = useState<OcrResult | null>(null);
+  const [ocrLoading, setOcrLoading] = useState(false);
 
   const libraryByPath = useMemo(() => {
     const map = new Map<string, (typeof libraryItems)[number]>();
@@ -175,6 +185,9 @@ export function ImageViewer() {
 
     setError(null);
     setHistogram(null);
+    setOcrResult(null);
+    setOcrLoading(false);
+    setCropMode(false);
     setNaturalSize(null);
     setRotation(0);
     setFlipX(false);
@@ -209,7 +222,18 @@ export function ImageViewer() {
           return;
         }
 
-        const blobUrl = await decodeImageToBlobUrl(viewerPath, info.exif.orientation, 4096);
+        // Videos stream directly from disk via Tauri asset protocol (range requests + instant seeking)
+        if (info.isVideo) {
+          const videoSrc = isTauriEnvironment() ? convertFileSrc(viewerPath) : viewerPath;
+          setImageUrl(videoSrc);
+          setLoading(false);
+          return;
+        }
+
+        // Animated GIF / APNG play natively from raw original bytes in WebView2
+        const blobUrl = info.isAnimated
+          ? await readAnimatedMediaBlobUrl(viewerPath, info.format.descriptor.mimeType)
+          : await decodeImageToBlobUrl(viewerPath, info.exif.orientation, 4096);
         if (cancelled) {
           URL.revokeObjectURL(blobUrl);
           return;
@@ -243,8 +267,10 @@ export function ImageViewer() {
       void (async () => {
         try {
           const info = await inspectImage(neighborPath);
-          if (cancelled || info.decodeError) return;
-          const url = await decodeImageToBlobUrl(neighborPath, info.exif.orientation, 4096);
+          if (cancelled || info.decodeError || info.isVideo) return;
+          const url = info.isAnimated
+            ? await readAnimatedMediaBlobUrl(neighborPath, info.format.descriptor.mimeType)
+            : await decodeImageToBlobUrl(neighborPath, info.exif.orientation, 4096);
           if (cancelled) {
             URL.revokeObjectURL(url);
             return;
@@ -582,6 +608,48 @@ export function ImageViewer() {
     setPan({ x: 0, y: 0 });
   };
 
+  const handleRunOcr = useCallback(() => {
+    if (!viewerPath || inspection?.isVideo) return;
+    setShowEditor(false);
+    setShowInfo(true);
+    setOcrLoading(true);
+    extractOcrText(viewerPath)
+      .then((res) => {
+        setOcrResult(res);
+        setOcrLoading(false);
+        if (!res.text) {
+          showToast("No text found in image");
+        }
+      })
+      .catch((err) => {
+        setOcrLoading(false);
+        showToast(String(err));
+      });
+  }, [viewerPath, inspection?.isVideo, showToast]);
+
+  // Measure rendered image rect cleanly inside stage when interactive crop mode activates
+  useEffect(() => {
+    if (!cropMode || !stageRef.current || !imgRef.current) return;
+    const measure = () => {
+      const s = stageRef.current?.getBoundingClientRect();
+      const i = imgRef.current?.getBoundingClientRect();
+      if (!s || !i) return;
+      setCropImageRect({
+        left: i.left - s.left,
+        top: i.top - s.top,
+        width: i.width,
+        height: i.height,
+      });
+    };
+    measure();
+    const id = window.setTimeout(measure, 160);
+    window.addEventListener("resize", measure);
+    return () => {
+      window.clearTimeout(id);
+      window.removeEventListener("resize", measure);
+    };
+  }, [cropMode, zoom, pan, rotation, showEditor, naturalSize]);
+
   if (!viewerPath) return null;
 
   const transform = `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoom}) rotate(${rotation}deg) scaleX(${flipX ? -1 : 1}) scaleY(${flipY ? -1 : 1})`;
@@ -700,6 +768,18 @@ export function ImageViewer() {
               <CompareIcon size={16} />
             </button>
           </Tooltip>
+          {!inspection?.isVideo && (
+            <Tooltip label="Extract text (Offline OCR)">
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={handleRunOcr}
+                aria-label="Extract text from image"
+              >
+                <TextScanIcon size={16} />
+              </button>
+            </Tooltip>
+          )}
           <Tooltip label="Edit adjustments (E)">
             <button
               type="button"
@@ -838,26 +918,53 @@ export function ImageViewer() {
             </div>
           )}
 
-          {!loading && !error && imageUrl && (
-            <img
-              ref={imgRef}
+          {!loading && !error && imageUrl && inspection?.isVideo && (
+            <video
+              key={viewerPath}
               src={imageUrl}
-              alt={displayName}
-              draggable={false}
-              className={cn(
-                "viewer-image",
-                !isPanning && "viewer-image--smooth",
-                inspection?.image?.hasAlpha && "viewer-image--alpha"
-              )}
-              style={{ transform, filter: cssFilter, clipPath }}
-              onLoad={(event) => {
-                const img = event.currentTarget;
-                setNaturalSize({ w: img.naturalWidth, h: img.naturalHeight });
-              }}
+              controls
+              autoPlay
+              playsInline
+              preload="metadata"
+              className="viewer-video"
+              onPointerDown={(e) => e.stopPropagation()}
+              onDoubleClick={(e) => e.stopPropagation()}
             />
           )}
 
-          {!loading && !error && imageUrl && (
+          {!loading && !error && imageUrl && !inspection?.isVideo && (
+            <>
+              <img
+                ref={imgRef}
+                src={imageUrl}
+                alt={displayName}
+                draggable={false}
+                className={cn(
+                  "viewer-image",
+                  !isPanning && "viewer-image--smooth",
+                  inspection?.image?.hasAlpha && "viewer-image--alpha"
+                )}
+                style={{
+                  transform,
+                  filter: cssFilter,
+                  clipPath: cropMode ? undefined : clipPath,
+                }}
+                onLoad={(event) => {
+                  const img = event.currentTarget;
+                  setNaturalSize({ w: img.naturalWidth, h: img.naturalHeight });
+                }}
+              />
+              {cropMode && cropImageRect.width > 0 && (
+                <CropOverlay
+                  imageRect={cropImageRect}
+                  recipe={recipe}
+                  onChange={updateRecipe}
+                />
+              )}
+            </>
+          )}
+
+          {!loading && !error && imageUrl && !inspection?.isVideo && (
             <div
               className="viewer-controls"
               onPointerDown={(e) => e.stopPropagation()}
@@ -970,10 +1077,19 @@ export function ImageViewer() {
             inspection={inspection}
             histogram={histogram}
             histogramLoading={histogramLoading}
+            ocrResult={ocrResult}
+            ocrLoading={ocrLoading}
+            onRunOcr={handleRunOcr}
+            onCopyText={(text) => {
+              navigator.clipboard
+                .writeText(text)
+                .then(() => showToast("Copied extracted text"))
+                .catch(() => showToast("Could not copy text"));
+            }}
           />
         )}
 
-        {showEditor && !error && (
+        {showEditor && !error && !inspection?.isVideo && (
           <EditorPanel
             sourcePath={viewerPath}
             fileName={displayName}
@@ -988,6 +1104,11 @@ export function ImageViewer() {
             onSaveRecipe={libraryItem ? handleSaveRecipe : undefined}
             onToast={showToast}
             imageAspect={naturalSize && naturalSize.h > 0 ? naturalSize.w / naturalSize.h : 1.5}
+            cropMode={cropMode}
+            onToggleCropMode={() => {
+              if (!cropMode) setFitMode("fit");
+              setCropMode((prev) => !prev);
+            }}
           />
         )}
       </div>

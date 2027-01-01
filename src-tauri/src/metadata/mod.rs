@@ -45,6 +45,8 @@ pub struct ImageInspection {
     pub format: DetectedFormat,
     pub image: Option<DecodedImageMeta>,
     pub exif: ExifInfo,
+    pub is_video: bool,
+    pub is_animated: bool,
     pub decode_error: Option<String>,
 }
 
@@ -79,8 +81,20 @@ pub fn inspect_image(path: &Path) -> Result<ImageInspection, String> {
     };
 
     let format = detect_format(path).map_err(|err| format!("Format detection failed: {err}"))?;
-    let exif = extract_exif(path).unwrap_or_default();
-    let image = probe_image_meta(path, &format, exif.orientation);
+    let is_video = crate::image_engine::formats::is_video_format(format.descriptor.id);
+    let is_animated = format.descriptor.id == crate::image_engine::formats::FormatId::Gif
+        || (format.descriptor.id == crate::image_engine::formats::FormatId::Png
+            && crate::image_engine::formats::is_animated_png(path));
+    let exif = if is_video {
+        ExifInfo::default()
+    } else {
+        extract_exif(path).unwrap_or_default()
+    };
+    let image = if is_video {
+        None
+    } else {
+        probe_image_meta(path, &format, exif.orientation)
+    };
     let decode_error = if format.descriptor.status
         != crate::image_engine::formats::SupportStatus::Supported
     {
@@ -97,6 +111,8 @@ pub fn inspect_image(path: &Path) -> Result<ImageInspection, String> {
         format,
         image,
         exif,
+        is_video,
+        is_animated,
         decode_error,
     })
 }

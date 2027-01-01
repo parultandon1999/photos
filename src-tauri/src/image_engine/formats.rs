@@ -38,6 +38,11 @@ pub enum FormatId {
     Rw2,
     Pef,
     Eps,
+    Mp4,
+    Mov,
+    Mkv,
+    Webm,
+    Avi,
     Unknown,
 }
 
@@ -49,6 +54,7 @@ pub enum FormatCategory {
     Professional,
     Raw,
     Vector,
+    Video,
     Unknown,
 }
 
@@ -119,7 +125,42 @@ pub fn format_catalog() -> Vec<FormatDescriptor> {
         // Vector
         desc(FormatId::Svg, "SVG", "image/svg+xml", &["svg", "svgz"], FormatCategory::Vector, SupportStatus::Supported, "Pure-Rust vector renderer via resvg"),
         desc(FormatId::Eps, "EPS", "application/postscript", &["eps"], FormatCategory::Vector, SupportStatus::RequiresExternalCodec, "Requires PostScript interpreter (e.g. Ghostscript)"),
+        // Video (native WebView2 playback + Windows Shell thumbnail extraction)
+        desc(FormatId::Mp4, "MP4 Video", "video/mp4", &["mp4", "m4v"], FormatCategory::Video, SupportStatus::Supported, "Native WebView2 video playback"),
+        desc(FormatId::Mov, "QuickTime Video", "video/quicktime", &["mov"], FormatCategory::Video, SupportStatus::Supported, "Native WebView2 video playback"),
+        desc(FormatId::Webm, "WebM Video", "video/webm", &["webm"], FormatCategory::Video, SupportStatus::Supported, "Native WebView2 video playback"),
+        desc(FormatId::Mkv, "Matroska Video", "video/x-matroska", &["mkv"], FormatCategory::Video, SupportStatus::Supported, "Native WebView2 video playback"),
+        desc(FormatId::Avi, "AVI Video", "video/x-msvideo", &["avi"], FormatCategory::Video, SupportStatus::Supported, "Native WebView2 video playback"),
     ]
+}
+
+pub fn is_video_format(id: FormatId) -> bool {
+    matches!(
+        id,
+        FormatId::Mp4 | FormatId::Mov | FormatId::Webm | FormatId::Mkv | FormatId::Avi
+    )
+}
+
+pub fn is_video_extension(ext: &str) -> bool {
+    matches!(
+        ext.to_ascii_lowercase().as_str(),
+        "mp4" | "m4v" | "mov" | "webm" | "mkv" | "avi"
+    )
+}
+
+/// Detect whether a PNG file contains an APNG `acTL` animation control chunk.
+pub fn is_animated_png(path: &Path) -> bool {
+    let Ok(mut file) = File::open(path) else {
+        return false;
+    };
+    let mut buf = [0u8; 4096];
+    let Ok(n) = file.read(&mut buf) else {
+        return false;
+    };
+    if n < 16 || &buf[..8] != b"\x89PNG\r\n\x1a\n" {
+        return false;
+    }
+    buf[..n].windows(4).any(|w| w == b"acTL")
 }
 
 fn desc(
@@ -240,6 +281,19 @@ fn detect_magic(b: &[u8], ext: &str) -> Option<FormatId> {
     if b.len() >= 12 && &b[0..4] == b"RIFF" && &b[8..12] == b"WEBP" {
         return Some(FormatId::Webp);
     }
+    if b.len() >= 12 && &b[0..4] == b"RIFF" && &b[8..12] == b"AVI " {
+        return Some(FormatId::Avi);
+    }
+    // EBML container (Matroska / WebM)
+    if b.len() >= 4 && &b[0..4] == b"\x1A\x45\xDF\xA3" {
+        if ext == "webm" {
+            return Some(FormatId::Webm);
+        }
+        if b.windows(4).any(|w| w == b"webm") {
+            return Some(FormatId::Webm);
+        }
+        return Some(FormatId::Mkv);
+    }
     if b.len() >= 2 && &b[0..2] == b"BM" {
         return Some(FormatId::Bmp);
     }
@@ -270,7 +324,7 @@ fn detect_magic(b: &[u8], ext: &str) -> Option<FormatId> {
     {
         return Some(FormatId::Jxl);
     }
-    // ISO BMFF container (HEIC / HEIF / AVIF / CR3)
+    // ISO BMFF container (HEIC / HEIF / AVIF / CR3 / MP4 / MOV)
     if b.len() >= 12 && &b[4..8] == b"ftyp" {
         let brand = &b[8..12];
         return match brand {
@@ -278,6 +332,14 @@ fn detect_magic(b: &[u8], ext: &str) -> Option<FormatId> {
             b"heic" | b"heix" | b"hevc" | b"hevx" => Some(FormatId::Heic),
             b"mif1" | b"msf1" | b"heif" => Some(FormatId::Heif),
             b"crx " => Some(FormatId::Cr3),
+            b"qt  " => Some(FormatId::Mov),
+            b"isom" | b"iso2" | b"mp41" | b"mp42" | b"M4V " | b"avc1" => {
+                if ext == "mov" {
+                    Some(FormatId::Mov)
+                } else {
+                    Some(FormatId::Mp4)
+                }
+            }
             _ => None,
         };
     }

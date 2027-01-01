@@ -1,10 +1,15 @@
+import { CopyIcon } from "@/components/Icons";
 import { HistogramCanvas } from "@/features/metadata/HistogramCanvas";
-import { HistogramData, ImageInspection } from "@/types";
+import { HistogramData, ImageInspection, OcrResult } from "@/types";
 
 interface MetadataPanelProps {
   inspection: ImageInspection | null;
   histogram: HistogramData | null;
   histogramLoading: boolean;
+  ocrResult?: OcrResult | null;
+  ocrLoading?: boolean;
+  onRunOcr?: () => void;
+  onCopyText?: (text: string) => void;
 }
 
 function formatBytes(bytes: number): string {
@@ -33,7 +38,15 @@ function Row({ label, value }: { label: string; value: string | number | null | 
   );
 }
 
-export function MetadataPanel({ inspection, histogram, histogramLoading }: MetadataPanelProps) {
+export function MetadataPanel({
+  inspection,
+  histogram,
+  histogramLoading,
+  ocrResult,
+  ocrLoading,
+  onRunOcr,
+  onCopyText,
+}: MetadataPanelProps) {
   if (!inspection) {
     return (
       <aside className="metadata-panel" aria-label="Image information">
@@ -84,6 +97,49 @@ export function MetadataPanel({ inspection, histogram, histogramLoading }: Metad
           </div>
         )}
       </div>
+
+      {onRunOcr && !inspection.isVideo && (
+        <div className="metadata-group">
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", paddingBottom: 4, borderBottom: "1px solid var(--border-subtle)" }}>
+            <span style={{ fontSize: "var(--text-xs)", fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.06em", color: "var(--text-muted)" }}>
+              Text in Image (OCR)
+            </span>
+            {ocrResult?.text && onCopyText && (
+              <button
+                type="button"
+                className="scan-cancel-btn"
+                style={{ display: "inline-flex", alignItems: "center", gap: 4 }}
+                onClick={() => onCopyText(ocrResult.text)}
+              >
+                <CopyIcon size={11} />
+                Copy
+              </button>
+            )}
+          </div>
+          {ocrLoading ? (
+            <div className="metadata-row">
+              <span className="metadata-key">Scanning text offline…</span>
+            </div>
+          ) : ocrResult ? (
+            ocrResult.text ? (
+              <textarea
+                className="ocr-box"
+                readOnly
+                value={ocrResult.text}
+                aria-label="Extracted text from image"
+              />
+            ) : (
+              <div className="metadata-row">
+                <span className="metadata-key">No text detected ({ocrResult.language})</span>
+              </div>
+            )
+          ) : (
+            <button type="button" className="outline-btn" style={{ height: 30, fontSize: 12 }} onClick={onRunOcr}>
+              Extract text (offline)
+            </button>
+          )}
+        </div>
+      )}
 
       <div className="metadata-group">
         <div className="metadata-group-label">File</div>

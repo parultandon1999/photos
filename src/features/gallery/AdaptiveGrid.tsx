@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { HeartFilledIcon, HeartIcon } from "@/components/Icons";
+import { CheckIcon, HeartFilledIcon, HeartIcon, PlayIcon } from "@/components/Icons";
 import { ThumbnailImage } from "@/features/gallery/ThumbnailImage";
 import { MediaItem } from "@/types";
 import { cn } from "@/utils/cn";
+
+const VIDEO_EXTS = new Set(["mp4", "m4v", "mov", "webm", "mkv", "avi"]);
 
 interface AdaptiveGridProps {
   items: MediaItem[];
@@ -11,6 +13,8 @@ interface AdaptiveGridProps {
   onOpenItem: (item: MediaItem) => void;
   onToggleFavorite?: (item: MediaItem) => void;
   onContextMenuItem?: (event: React.MouseEvent, item: MediaItem) => void;
+  selectedIds?: Set<number>;
+  onToggleSelect?: (item: MediaItem, shiftKey: boolean) => void;
 }
 
 interface LayoutTile {
@@ -127,6 +131,8 @@ export function AdaptiveGrid({
   onOpenItem,
   onToggleFavorite,
   onContextMenuItem,
+  selectedIds,
+  onToggleSelect,
 }: AdaptiveGridProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [width, setWidth] = useState(0);
@@ -221,10 +227,12 @@ export function AdaptiveGrid({
     return out;
   }, [rows, visibleRange]);
 
+  const isSelecting = Boolean(selectedIds && selectedIds.size > 0);
+
   return (
     <div
       ref={containerRef}
-      className="adaptive-grid"
+      className={cn("adaptive-grid", isSelecting && "gallery-selecting")}
       style={{ position: "relative", height: totalHeight, width: "100%" }}
     >
       {visibleRows.map((row) => (
@@ -239,52 +247,82 @@ export function AdaptiveGrid({
             height: row.height,
           }}
         >
-          {row.tiles.map(({ item, width: tileW, height: tileH }) => (
-            <div
-              key={item.id}
-              className="photo-tile"
-              style={{ width: tileW, height: tileH }}
-              role="button"
-              tabIndex={0}
-              aria-label={item.fileName}
-              onClick={() => onOpenItem(item)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
+          {row.tiles.map(({ item, width: tileW, height: tileH }) => {
+            const isSelected = Boolean(selectedIds?.has(item.id));
+            const isVideo = VIDEO_EXTS.has(item.extension.toLowerCase());
+            return (
+              <div
+                key={item.id}
+                className={cn("photo-tile", isSelected && "photo-tile--selected")}
+                style={{ width: tileW, height: tileH }}
+                role="button"
+                tabIndex={0}
+                aria-label={item.fileName}
+                onClick={(e) => {
+                  if (onToggleSelect && (e.ctrlKey || e.metaKey || e.shiftKey || isSelecting)) {
+                    onToggleSelect(item, e.shiftKey);
+                    return;
+                  }
                   onOpenItem(item);
-                }
-              }}
-              onContextMenu={(e) => {
-                if (!onContextMenuItem) return;
-                e.preventDefault();
-                onContextMenuItem(e, item);
-              }}
-            >
-              <ThumbnailImage item={item} />
-              {onToggleFavorite && (
-                <button
-                  type="button"
-                  className={cn("tile-fav-btn", item.isFavorite && "tile-fav-btn--active")}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onToggleFavorite(item);
-                  }}
-                  aria-label={item.isFavorite ? "Remove from favorites" : "Add to favorites"}
-                  aria-pressed={item.isFavorite}
-                >
-                  {item.isFavorite ? <HeartFilledIcon size={14} /> : <HeartIcon size={14} />}
-                </button>
-              )}
-              <div className="photo-tile-overlay">
-                <span className="photo-tile-name">{item.fileName}</span>
-                {item.width && item.height && (
-                  <span className="photo-tile-dim">
-                    {item.width}×{item.height}
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    onOpenItem(item);
+                  }
+                }}
+                onContextMenu={(e) => {
+                  if (!onContextMenuItem) return;
+                  e.preventDefault();
+                  onContextMenuItem(e, item);
+                }}
+              >
+                <ThumbnailImage item={item} />
+                {onToggleSelect && (
+                  <button
+                    type="button"
+                    className={cn("tile-select-btn", isSelected && "tile-select-btn--checked")}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onToggleSelect(item, e.shiftKey);
+                    }}
+                    aria-label={isSelected ? "Deselect item" : "Select item"}
+                    aria-pressed={isSelected}
+                  >
+                    {isSelected && <CheckIcon size={12} />}
+                  </button>
+                )}
+                {onToggleFavorite && (
+                  <button
+                    type="button"
+                    className={cn("tile-fav-btn", item.isFavorite && "tile-fav-btn--active")}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onToggleFavorite(item);
+                    }}
+                    aria-label={item.isFavorite ? "Remove from favorites" : "Add to favorites"}
+                    aria-pressed={item.isFavorite}
+                  >
+                    {item.isFavorite ? <HeartFilledIcon size={14} /> : <HeartIcon size={14} />}
+                  </button>
+                )}
+                {isVideo && (
+                  <span className="tile-video-badge">
+                    <PlayIcon size={9} />
+                    <span>{item.extension.toUpperCase()}</span>
                   </span>
                 )}
+                <div className="photo-tile-overlay">
+                  <span className="photo-tile-name">{item.fileName}</span>
+                  {item.width && item.height && (
+                    <span className="photo-tile-dim">
+                      {item.width}×{item.height}
+                    </span>
+                  )}
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       ))}
     </div>

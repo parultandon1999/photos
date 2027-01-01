@@ -331,6 +331,7 @@ export function AlbumsView() {
                     thumbKey: `album-cover-${album.coverItemId}`,
                     gpsLat: null,
                     gpsLon: null,
+                    faceCount: null,
                   }
                 : null;
 

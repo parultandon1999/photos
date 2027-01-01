@@ -58,8 +58,12 @@ pub fn get_or_generate_thumbnail(
     }
 
     let detected = detect_format(source_path).map_err(|err| DecodeError::Io(err.to_string()))?;
-    let registry = DecoderRegistry::default();
-    let img = registry.decode(source_path, &detected, Some(THUMB_MAX_DIM))?;
+    let img = if crate::image_engine::formats::is_video_format(detected.descriptor.id) {
+        crate::services::video_thumb::extract_video_thumbnail(source_path, THUMB_MAX_DIM as i32)?
+    } else {
+        let registry = DecoderRegistry::default();
+        registry.decode(source_path, &detected, Some(THUMB_MAX_DIM))?
+    };
     let oriented = apply_exif_orientation(img, orientation);
     let thumb = if oriented.width() > THUMB_MAX_DIM || oriented.height() > THUMB_MAX_DIM {
         oriented.resize(THUMB_MAX_DIM, THUMB_MAX_DIM, FilterType::Triangle)

@@ -40,6 +40,7 @@ pub struct MediaItem {
     pub thumb_key: Option<String>,
     pub gps_lat: Option<f64>,
     pub gps_lon: Option<f64>,
+    pub face_count: Option<i64>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -52,10 +53,20 @@ pub struct LibraryQuery {
     pub format_filter: Option<String>,
     pub smart_collection: Option<String>,
     pub geotagged_only: Option<bool>,
+    pub people_filter: Option<String>, // "any" | "single" | "group" | "none"
     pub sort_field: Option<String>,
     pub sort_direction: Option<String>,
     pub limit: Option<i64>,
     pub offset: Option<i64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PeopleCounts {
+    pub any_people: i64,
+    pub portraits: i64,
+    pub groups: i64,
+    pub unscanned: i64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

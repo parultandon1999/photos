@@ -75,6 +75,13 @@ pub fn run() {
             commands::system_commands::copy_image_to_clipboard,
             commands::system_commands::set_as_wallpaper,
             commands::system_commands::print_image,
+            commands::extra_commands::read_raw_media_bytes,
+            commands::extra_commands::extract_ocr_text,
+            commands::extra_commands::get_people_counts,
+            commands::extra_commands::scan_faces_in_library,
+            commands::extra_commands::batch_set_favorite,
+            commands::extra_commands::batch_trash_files,
+            commands::extra_commands::batch_export_copies,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Photos application");

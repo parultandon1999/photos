@@ -15,6 +15,7 @@ use std::path::Path;
 use std::sync::Mutex;
 
 const MIGRATION_001_SQL: &str = include_str!("../../migrations/001_initial.sql");
+const MIGRATION_002_SQL: &str = include_str!("../../migrations/002_people_and_video.sql");
 
 pub struct Database {
     conn: Mutex<Connection>,
@@ -91,6 +92,29 @@ impl Database {
             .map_err(|err| format!("Failed to record migration 001: {err}"))?;
             tx.commit()
                 .map_err(|err| format!("Failed to commit migration 001: {err}"))?;
+        }
+
+        let mig2_applied: bool = conn
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM schema_migrations WHERE version = 2)",
+                [],
+                |row| row.get(0),
+            )
+            .map_err(|err| format!("Migration 2 check failed: {err}"))?;
+
+        if !mig2_applied {
+            let tx = conn
+                .unchecked_transaction()
+                .map_err(|err| format!("Failed to start migration 2 transaction: {err}"))?;
+            tx.execute_batch(MIGRATION_002_SQL)
+                .map_err(|err| format!("Migration 002 failed: {err}"))?;
+            tx.execute(
+                "INSERT INTO schema_migrations (version, applied_at) VALUES (2, ?1)",
+                params![Utc::now().to_rfc3339()],
+            )
+            .map_err(|err| format!("Failed to record migration 002: {err}"))?;
+            tx.commit()
+                .map_err(|err| format!("Failed to commit migration 002: {err}"))?;
         }
 
         Ok(())
@@ -376,6 +400,16 @@ impl Database {
             conditions.push("gps_lat IS NOT NULL AND gps_lon IS NOT NULL".to_string());
         }
 
+        if let Some(people) = query.people_filter.as_deref() {
+            match people {
+                "any" => conditions.push("COALESCE(face_count, 0) >= 1".to_string()),
+                "single" => conditions.push("face_count = 1".to_string()),
+                "group" => conditions.push("COALESCE(face_count, 0) >= 2".to_string()),
+                "none" => conditions.push("face_count = 0".to_string()),
+                _ => {}
+            }
+        }
+
         if let Some(fmt_filter) = query.format_filter.as_deref() {
             let trimmed = fmt_filter.trim().to_lowercase();
             if !trimmed.is_empty() && trimmed != "all" {
@@ -472,7 +506,7 @@ impl Database {
             "SELECT id, folder_id, path, file_name, extension, format_id, format_label, mime_type,
                     support_status, size_bytes, width, height, orientation, aspect_ratio,
                     date_taken, modified_at, created_at, added_at,
-                    camera_make, camera_model, is_favorite, has_alpha, thumb_key, gps_lat, gps_lon
+                    camera_make, camera_model, is_favorite, has_alpha, thumb_key, gps_lat, gps_lon, face_count
              FROM media_items
              {where_clause}
              ORDER BY {order_expr}
@@ -503,7 +537,7 @@ impl Database {
             "SELECT id, folder_id, path, file_name, extension, format_id, format_label, mime_type,
                     support_status, size_bytes, width, height, orientation, aspect_ratio,
                     date_taken, modified_at, created_at, added_at,
-                    camera_make, camera_model, is_favorite, has_alpha, thumb_key, gps_lat, gps_lon
+                    camera_make, camera_model, is_favorite, has_alpha, thumb_key, gps_lat, gps_lon, face_count
              FROM media_items
              WHERE id = ?1",
             params![item_id],
@@ -582,6 +616,7 @@ fn map_media_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<MediaItem> {
         thumb_key: row.get(22)?,
         gps_lat: row.get(23)?,
         gps_lon: row.get(24)?,
+        face_count: row.get(25)?,
     })
 }
 

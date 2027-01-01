@@ -70,6 +70,7 @@ export type FormatCategory =
   | "professional"
   | "raw"
   | "vector"
+  | "video"
   | "unknown";
 
 export type SupportStatus = "supported" | "requires_external_codec" | "unsupported";
@@ -128,7 +129,28 @@ export interface ImageInspection {
   format: DetectedFormat;
   image: DecodedImageMeta | null;
   exif: ExifInfo;
+  isVideo: boolean;
+  isAnimated: boolean;
   decodeError: string | null;
+}
+
+export interface OcrResult {
+  text: string;
+  lines: string[];
+  language: string;
+}
+
+export interface PeopleCounts {
+  anyPeople: number;
+  portraits: number;
+  groups: number;
+  unscanned: number;
+}
+
+export interface FaceScanProgress {
+  scanned: number;
+  total: number;
+  foundPeople: number;
 }
 
 export interface HistogramData {
@@ -176,6 +198,7 @@ export interface MediaItem {
   thumbKey: string | null;
   gpsLat: number | null;
   gpsLon: number | null;
+  faceCount: number | null;
 }
 
 export type SmartCollectionId = "recent" | "large" | "raw" | "screenshots";
@@ -188,6 +211,7 @@ export interface LibraryQuery {
   formatFilter?: string | null;
   smartCollection?: SmartCollectionId | null;
   geotaggedOnly?: boolean;
+  peopleFilter?: "any" | "single" | "group" | "none" | null;
   sortField?: SortField;
   sortDirection?: SortDirection;
   limit?: number;

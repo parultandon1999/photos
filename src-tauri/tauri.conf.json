@@ -26,7 +26,11 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; img-src 'self' asset: http://asset.localhost data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost"
+      "csp": "default-src 'self'; img-src 'self' asset: http://asset.localhost data: blob:; media-src 'self' asset: http://asset.localhost data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost asset: http://asset.localhost",
+      "assetProtocol": {
+        "enable": true,
+        "scope": ["**"]
+      }
     }
   },
   "bundle": {
@@ -151,6 +155,36 @@
         "ext": ["cr2", "cr3", "nef", "nrw", "arw", "dng", "raf", "orf", "rw2", "pef"],
         "name": "Camera RAW Image",
         "mimeType": "image/x-raw",
+        "role": "Viewer"
+      },
+      {
+        "ext": ["mp4", "m4v"],
+        "name": "MP4 Video",
+        "mimeType": "video/mp4",
+        "role": "Viewer"
+      },
+      {
+        "ext": ["mov"],
+        "name": "QuickTime Video",
+        "mimeType": "video/quicktime",
+        "role": "Viewer"
+      },
+      {
+        "ext": ["webm"],
+        "name": "WebM Video",
+        "mimeType": "video/webm",
+        "role": "Viewer"
+      },
+      {
+        "ext": ["mkv"],
+        "name": "Matroska Video",
+        "mimeType": "video/x-matroska",
+        "role": "Viewer"
+      },
+      {
+        "ext": ["avi"],
+        "name": "AVI Video",
+        "mimeType": "video/x-msvideo",
         "role": "Viewer"
       }
     ],

@@ -579,3 +579,25 @@ export function PrintIcon({ size = 15, className }: IconProps) {
     </svg>
   );
 }
+
+export function CropIcon({ size = 15, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <path d="M6.5 3.5v13a1 1 0 0 0 1 1h13" />
+      <path d="M3.5 6.5h13a1 1 0 0 1 1 1v13" />
+    </svg>
+  );
+}
+
+export function TextScanIcon({ size = 16, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8" />
+      <path d="M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8" />
+      <path d="M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16" />
+      <path d="M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16" />
+      <path d="M8 9.5h8" />
+      <path d="M12 9.5V16" />
+    </svg>
+  );
+}

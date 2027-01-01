@@ -353,6 +353,19 @@ export function SettingsView() {
                 Open Default Apps
               </button>
             </div>
+
+            <div className="settings-row">
+              <div className="settings-row-info">
+                <span className="settings-row-label">Windows 11 top-level right-click menu</span>
+                <span className="settings-row-desc">
+                  To promote “Open in Photos” out of “Show more options”, run{" "}
+                  <code style={{ fontFamily: "var(--font-mono)", fontSize: "var(--text-xs)" }}>
+                    src-tauri\msix\register-win11-menu.ps1
+                  </code>{" "}
+                  as Administrator (packs &amp; signs the sparse MSIX with your local Windows SDK).
+                </span>
+              </div>
+            </div>
           </div>
         )}
 

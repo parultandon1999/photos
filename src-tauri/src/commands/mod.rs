@@ -1,4 +1,5 @@
 pub mod advanced_commands;
+pub mod extra_commands;
 pub mod image_commands;
 pub mod library_commands;
 pub mod org_commands;
