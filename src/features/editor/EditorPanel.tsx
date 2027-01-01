@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import {
   BlurDropIcon,
@@ -7,6 +7,7 @@ import {
   DownloadIcon,
   EraserIcon,
   EyeIcon,
+  HistoryIcon,
   PaletteIcon,
   PenIcon,
   RedoIcon,
@@ -19,6 +20,7 @@ import {
 import { Tooltip } from "@/components/Tooltip";
 import { ActiveCanvasTool, MarkupItem } from "@/features/editor/BrushOverlay";
 import { StudioSlider } from "@/features/editor/StudioSlider";
+import { HistoryEntry } from "@/features/editor/useEditHistory";
 import {
   autoEnhanceImage,
   deleteBgModel,
@@ -52,7 +54,12 @@ interface EditorPanelProps {
   recipe: EditRecipe;
   canUndo: boolean;
   canRedo: boolean;
-  onChange: (next: EditRecipe) => void;
+  undoLabel?: string | null;
+  redoLabel?: string | null;
+  historyEntries?: HistoryEntry[];
+  historyIndex?: number;
+  onJumpHistory?: (index: number) => void;
+  onChange: (next: EditRecipe, label?: string, coalesceKey?: string) => void;
   onUndo: () => void;
   onRedo: () => void;
   onReset: () => void;
@@ -191,6 +198,11 @@ export function EditorPanel({
   recipe,
   canUndo,
   canRedo,
+  undoLabel,
+  redoLabel,
+  historyEntries = [],
+  historyIndex = 0,
+  onJumpHistory,
   onChange,
   onUndo,
   onRedo,
@@ -228,6 +240,19 @@ export function EditorPanel({
   const [enhancing, setEnhancing] = useState(false);
   const [activePreset, setActivePreset] = useState<string>("Original");
   const [filterStrength, setFilterStrength] = useState<number>(100);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const historyRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!historyOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (historyRef.current && !historyRef.current.contains(e.target as Node)) {
+        setHistoryOpen(false);
+      }
+    };
+    window.addEventListener("mousedown", onDown);
+    return () => window.removeEventListener("mousedown", onDown);
+  }, [historyOpen]);
   const [openSections, setOpenSections] = useState<Record<SectionKey, boolean>>({
     light: true,
     color: true,
@@ -346,12 +371,12 @@ export function EditorPanel({
   const isCropModified =
     recipe.cropX > 0.001 || recipe.cropY > 0.001 || recipe.cropW < 0.999 || recipe.cropH < 0.999;
 
-  const resetSection = (keys: Array<keyof EditRecipe>) => {
+  const resetSection = (name: string, keys: Array<keyof EditRecipe>) => {
     const patch: Partial<EditRecipe> = {};
     for (const k of keys) {
       (patch as Record<string, unknown>)[k] = DEFAULT_EDIT_RECIPE[k];
     }
-    onChange({ ...recipe, ...patch });
+    onChange({ ...recipe, ...patch }, `Reset ${name}`);
   };
 
   const applyPreset = (name: string, patch: Partial<EditRecipe>, strengthPct: number) => {
@@ -365,31 +390,41 @@ export function EditorPanel({
       }
     }
     setActivePreset(name);
-    onChange({
-      ...DEFAULT_EDIT_RECIPE,
-      rotation: recipe.rotation,
-      flipH: recipe.flipH,
-      flipV: recipe.flipV,
-      cropX: recipe.cropX,
-      cropY: recipe.cropY,
-      cropW: recipe.cropW,
-      cropH: recipe.cropH,
-      ...scaled,
-    });
+    onChange(
+      {
+        ...DEFAULT_EDIT_RECIPE,
+        rotation: recipe.rotation,
+        flipH: recipe.flipH,
+        flipV: recipe.flipV,
+        cropX: recipe.cropX,
+        cropY: recipe.cropY,
+        cropW: recipe.cropW,
+        cropH: recipe.cropH,
+        ...scaled,
+      },
+      strengthPct < 100 ? `${name} (${strengthPct}%)` : name,
+      strengthPct < 100 ? `preset:${name}` : undefined
+    );
   };
 
-  const applyCropPreset = (targetRatio: number | null) => {
+  const applyCropPreset = (label: string, targetRatio: number | null) => {
     if (targetRatio === null) {
-      onChange({ ...recipe, cropX: 0, cropY: 0, cropW: 1, cropH: 1 });
+      onChange({ ...recipe, cropX: 0, cropY: 0, cropW: 1, cropH: 1 }, "Crop Reset");
       return;
     }
     const baseRatio = Math.max(0.2, imageAspect);
     if (baseRatio > targetRatio) {
       const cropW = targetRatio / baseRatio;
-      onChange({ ...recipe, cropX: (1 - cropW) / 2, cropY: 0, cropW, cropH: 1 });
+      onChange(
+        { ...recipe, cropX: (1 - cropW) / 2, cropY: 0, cropW, cropH: 1 },
+        `Crop ${label}`
+      );
     } else {
       const cropH = baseRatio / targetRatio;
-      onChange({ ...recipe, cropX: 0, cropY: (1 - cropH) / 2, cropW: 1, cropH });
+      onChange(
+        { ...recipe, cropX: 0, cropY: (1 - cropH) / 2, cropW: 1, cropH },
+        `Crop ${label}`
+      );
     }
   };
 
@@ -397,15 +432,18 @@ export function EditorPanel({
     setEnhancing(true);
     try {
       const sug = await autoEnhanceImage(sourcePath, orientation);
-      onChange({
-        ...recipe,
-        exposure: sug.exposure,
-        contrast: sug.contrast,
-        highlights: sug.highlights,
-        shadows: sug.shadows,
-        vibrance: sug.vibrance,
-        sharpness: sug.sharpness,
-      });
+      onChange(
+        {
+          ...recipe,
+          exposure: sug.exposure,
+          contrast: sug.contrast,
+          highlights: sug.highlights,
+          shadows: sug.shadows,
+          vibrance: sug.vibrance,
+          sharpness: sug.sharpness,
+        },
+        "Auto Enhance"
+      );
       setActivePreset("Auto");
       onToast("Applied Auto Enhance");
     } catch (err) {
@@ -480,7 +518,7 @@ export function EditorPanel({
               </button>
             </Tooltip>
           )}
-          <Tooltip label="Undo" shortcut="Ctrl+Z" placement="bottom">
+          <Tooltip label={undoLabel ? `Undo ${undoLabel}` : "Undo"} shortcut="Ctrl+Z" placement="bottom">
             <button
               type="button"
               className="st-icon-btn"
@@ -491,7 +529,7 @@ export function EditorPanel({
               <UndoIcon size={14} />
             </button>
           </Tooltip>
-          <Tooltip label="Redo" shortcut="Ctrl+Y" placement="bottom">
+          <Tooltip label={redoLabel ? `Redo ${redoLabel}` : "Redo"} shortcut="Ctrl+Y" placement="bottom">
             <button
               type="button"
               className="st-icon-btn"
@@ -502,6 +540,66 @@ export function EditorPanel({
               <RedoIcon size={14} />
             </button>
           </Tooltip>
+          {historyEntries.length > 0 && onJumpHistory && (
+            <div className="st-history-anchor" ref={historyRef}>
+              <Tooltip label="Edit history" placement="bottom">
+                <button
+                  type="button"
+                  className={cn("st-icon-btn", historyOpen && "st-icon-btn--active")}
+                  onClick={() => setHistoryOpen((prev) => !prev)}
+                  aria-label="Open edit history"
+                  aria-expanded={historyOpen}
+                >
+                  <HistoryIcon size={14} />
+                  {historyEntries.length > 1 && (
+                    <span className="st-history-badge">{historyEntries.length - 1}</span>
+                  )}
+                </button>
+              </Tooltip>
+              {historyOpen && (
+                <div className="st-history-popover" role="menu" aria-label="Edit history timeline">
+                  <div className="st-history-head">
+                    <span>History</span>
+                    <span style={{ fontFamily: "var(--font-mono)", fontSize: 10, color: "var(--text-muted)" }}>
+                      {historyIndex} / {historyEntries.length - 1}
+                    </span>
+                  </div>
+                  <div className="st-history-list">
+                    {[...historyEntries].map((entry, idx) => {
+                      const isActive = idx === historyIndex;
+                      const isFuture = idx > historyIndex;
+                      const timeStr = new Date(entry.timestamp).toLocaleTimeString([], {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                        second: "2-digit",
+                      });
+                      return (
+                        <button
+                          key={entry.id}
+                          type="button"
+                          role="menuitem"
+                          className={cn(
+                            "st-history-item",
+                            isActive && "st-history-item--active",
+                            isFuture && "st-history-item--future"
+                          )}
+                          onClick={() => {
+                            onJumpHistory(idx);
+                            setHistoryOpen(false);
+                          }}
+                        >
+                          <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                            {entry.label}
+                          </span>
+                          <span className="st-history-time">{timeStr}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
           <button
             type="button"
             className="st-reset-link"
@@ -607,7 +705,7 @@ export function EditorPanel({
                       title="Reset Light & Tone"
                       onClick={(e) => {
                         e.stopPropagation();
-                        resetSection(LIGHT_KEYS);
+                        resetSection("Light & Tone", LIGHT_KEYS);
                       }}
                     >
                       <ResetIcon size={12} />
@@ -654,7 +752,7 @@ export function EditorPanel({
                       title="Reset Color"
                       onClick={(e) => {
                         e.stopPropagation();
-                        resetSection(COLOR_KEYS);
+                        resetSection("Color", COLOR_KEYS);
                       }}
                     >
                       <ResetIcon size={12} />
@@ -712,7 +810,7 @@ export function EditorPanel({
                       title="Reset Detail & Film"
                       onClick={(e) => {
                         e.stopPropagation();
-                        resetSection(DETAIL_KEYS);
+                        resetSection("Detail & Film", DETAIL_KEYS);
                       }}
                     >
                       <ResetIcon size={12} />
@@ -788,7 +886,7 @@ export function EditorPanel({
                             key={preset.label}
                             type="button"
                             className={cn("filter-chip", active && "filter-chip--active")}
-                            onClick={() => applyCropPreset(preset.ratio)}
+                            onClick={() => applyCropPreset(preset.label, preset.ratio)}
                           >
                             {preset.label}
                           </button>

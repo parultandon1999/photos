@@ -33,9 +33,10 @@ import {
 } from "@/components/Icons";
 import { Tooltip } from "@/components/Tooltip";
 import { CompareOverlay } from "@/features/comparison/CompareOverlay";
-import { ActiveCanvasTool, BrushOverlay, MarkupItem } from "@/features/editor/BrushOverlay";
+import { ActiveCanvasTool, BrushOverlay } from "@/features/editor/BrushOverlay";
 import { CropOverlay } from "@/features/editor/CropOverlay";
 import { EditorPanel, StudioTab, computeRecipeCssFilter } from "@/features/editor/EditorPanel";
+import { describeRecipeDiff, useEditHistory } from "@/features/editor/useEditHistory";
 import { MetadataPanel } from "@/features/metadata/MetadataPanel";
 import { FilmstripBar } from "@/features/viewer/FilmstripBar";
 import {
@@ -59,7 +60,6 @@ import {
 import { useAppStore } from "@/stores/appStore";
 import {
   BgRemoveOptions,
-  BrushStroke,
   DEFAULT_EDIT_RECIPE,
   DEFAULT_SHORTCUTS,
   EditRecipe,
@@ -122,14 +122,17 @@ export function ImageViewer() {
   const [ocrResult, setOcrResult] = useState<OcrResult | null>(null);
   const [ocrLoading, setOcrLoading] = useState(false);
 
-  // Pro Editing Studio state
+  // Pro Editing Studio state (unified undo/redo history tracks recipe, rotation, flips, cutouts, strokes & markups)
+  const history = useEditHistory();
+  const { recipe, editedPreviewUrl, strokes, markups } = history.current;
+  const rotation = recipe.rotation;
+  const flipX = recipe.flipH;
+  const flipY = recipe.flipV;
+
   const [studioTab, setStudioTab] = useState<StudioTab>("adjust");
   const [brushTool, setBrushTool] = useState<ActiveCanvasTool | null>(null);
   const [brushSize, setBrushSize] = useState(26);
   const [markupColor, setMarkupColor] = useState("#ef4444");
-  const [strokes, setStrokes] = useState<BrushStroke[]>([]);
-  const [markups, setMarkups] = useState<MarkupItem[]>([]);
-  const [editedPreviewUrl, setEditedPreviewUrl] = useState<string | null>(null);
   const [studioBusy, setStudioBusy] = useState(false);
   const [peekingOriginal, setPeekingOriginal] = useState(false);
   const [hudIdle, setHudIdle] = useState(false);
@@ -150,17 +153,9 @@ export function ImageViewer() {
   const [fitMode, setFitMode] = useState<FitMode>("fit");
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
-  const [rotation, setRotation] = useState(0);
-  const [flipX, setFlipX] = useState(false);
-  const [flipY, setFlipY] = useState(false);
   const [isPanning, setIsPanning] = useState(false);
   const panStartRef = useRef<{ x: number; y: number; px: number; py: number } | null>(null);
   const prefetchCacheRef = useRef<Map<string, { url: string; info: ImageInspection }>>(new Map());
-
-  // Non-destructive editor recipe + Undo/Redo stacks
-  const [recipe, setRecipe] = useState<EditRecipe>(DEFAULT_EDIT_RECIPE);
-  const [undoStack, setUndoStack] = useState<EditRecipe[]>([]);
-  const [redoStack, setRedoStack] = useState<EditRecipe[]>([]);
 
   const currentIndex = viewerPath ? viewerSiblings.indexOf(viewerPath) : -1;
   const hasPrev = currentIndex > 0;
@@ -209,22 +204,11 @@ export function ImageViewer() {
     setOcrLoading(false);
     setCropMode(false);
     setBrushTool(null);
-    setStrokes([]);
-    setMarkups([]);
-    setEditedPreviewUrl((prev) => {
-      if (prev) URL.revokeObjectURL(prev);
-      return null;
-    });
     setPeekingOriginal(false);
     setNaturalSize(null);
-    setRotation(0);
-    setFlipX(false);
-    setFlipY(false);
     setPan({ x: 0, y: 0 });
     setFitMode("fit");
-    setRecipe(DEFAULT_EDIT_RECIPE);
-    setUndoStack([]);
-    setRedoStack([]);
+    history.resetHistory(DEFAULT_EDIT_RECIPE, "Original");
 
     const cached = prefetchCacheRef.current.get(viewerPath);
     if (cached) {
@@ -322,10 +306,7 @@ export function ImageViewer() {
     loadEditRecipe(libraryItem.id)
       .then((saved) => {
         if (cancelled || !saved) return;
-        setRecipe(saved);
-        setRotation(saved.rotation);
-        setFlipX(saved.flipH);
-        setFlipY(saved.flipV);
+        history.hydrateInitialRecipe(saved);
       })
       .catch(() => {});
     return () => {
@@ -454,61 +435,114 @@ export function ImageViewer() {
   }, [isFullscreen, closeImageViewer]);
 
   const updateRecipe = useCallback(
-    (next: EditRecipe) => {
-      setUndoStack((prev) => [...prev.slice(-24), recipe]);
-      setRedoStack([]);
-      setRecipe(next);
+    (next: EditRecipe, customLabel?: string, customCoalesceKey?: string) => {
+      const diff = describeRecipeDiff(history.current.recipe, next);
+      history.commit(
+        (prev) => ({ ...prev, recipe: { ...next } }),
+        customLabel ?? diff.label,
+        { coalesceKey: customCoalesceKey ?? diff.coalesceKey }
+      );
     },
-    [recipe]
+    [history]
   );
 
+  const rotateBy = useCallback(
+    (delta: number) => {
+      const nextRot = history.current.recipe.rotation + delta;
+      const deg = ((nextRot % 360) + 360) % 360;
+      history.commit(
+        (prev) => ({ ...prev, recipe: { ...prev.recipe, rotation: nextRot } }),
+        `Rotate ${deg}°`
+      );
+    },
+    [history]
+  );
+
+  const toggleFlipH = useCallback(() => {
+    const nextVal = !history.current.recipe.flipH;
+    history.commit(
+      (prev) => ({ ...prev, recipe: { ...prev.recipe, flipH: nextVal } }),
+      nextVal ? "Flip Horizontal" : "Unflip Horizontal"
+    );
+  }, [history]);
+
+  const toggleFlipV = useCallback(() => {
+    const nextVal = !history.current.recipe.flipV;
+    history.commit(
+      (prev) => ({ ...prev, recipe: { ...prev.recipe, flipV: nextVal } }),
+      nextVal ? "Flip Vertical" : "Unflip Vertical"
+    );
+  }, [history]);
+
   const handleUndo = useCallback(() => {
-    if (undoStack.length === 0) return;
-    const previous = undoStack[undoStack.length - 1];
-    setUndoStack((prev) => prev.slice(0, -1));
-    setRedoStack((prev) => [...prev, recipe]);
-    setRecipe(previous);
-    setRotation(previous.rotation);
-    setFlipX(previous.flipH);
-    setFlipY(previous.flipV);
-  }, [undoStack, recipe]);
+    const undone = history.undo();
+    if (undone) showToast(`Undid: ${undone.label}`);
+  }, [history, showToast]);
 
   const handleRedo = useCallback(() => {
-    if (redoStack.length === 0) return;
-    const next = redoStack[redoStack.length - 1];
-    setRedoStack((prev) => prev.slice(0, -1));
-    setUndoStack((prev) => [...prev, recipe]);
-    setRecipe(next);
-    setRotation(next.rotation);
-    setFlipX(next.flipH);
-    setFlipY(next.flipV);
-  }, [redoStack, recipe]);
+    const redone = history.redo();
+    if (redone) showToast(`Redid: ${redone.label}`);
+  }, [history, showToast]);
+
+  const handleJumpHistory = useCallback(
+    (idx: number) => {
+      const target = history.jumpTo(idx);
+      if (target) showToast(`History: ${target.label}`);
+    },
+    [history, showToast]
+  );
 
   const handleResetRecipe = useCallback(() => {
-    setUndoStack((prev) => [...prev.slice(-24), recipe]);
-    setRedoStack([]);
-    setRecipe(DEFAULT_EDIT_RECIPE);
-    setRotation(0);
-    setFlipX(false);
-    setFlipY(false);
+    history.commit(
+      () => ({
+        recipe: { ...DEFAULT_EDIT_RECIPE },
+        editedPreviewUrl: null,
+        strokes: [],
+        markups: [],
+      }),
+      "Reset All"
+    );
     if (libraryItem) {
       void resetEditRecipe(libraryItem.id).catch(() => {});
     }
-    showToast("Reset adjustments");
-  }, [recipe, libraryItem, showToast]);
+    showToast("Reset all edits (Undo to restore)");
+  }, [history, libraryItem, showToast]);
 
   const handleSaveRecipe = useCallback(() => {
     if (!libraryItem) return;
-    const merged: EditRecipe = { ...recipe, rotation, flipH: flipX, flipV: flipY };
-    saveEditRecipe(libraryItem.id, merged)
+    saveEditRecipe(libraryItem.id, history.current.recipe)
       .then(() => showToast("Saved non-destructive adjustments"))
       .catch(() => showToast("Could not save adjustments"));
-  }, [libraryItem, recipe, rotation, flipX, flipY, showToast]);
+  }, [libraryItem, history, showToast]);
 
   useEffect(() => {
     if (!viewerPath || compareOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) {
+      const target = event.target as HTMLElement | null;
+      const isTextField =
+        target instanceof HTMLTextAreaElement ||
+        (target instanceof HTMLInputElement && target.type !== "range" && target.type !== "checkbox");
+
+      // Global Undo / Redo — works even while dragging or focusing a range slider!
+      if (!isTextField && (event.ctrlKey || event.metaKey)) {
+        const key = event.key.toLowerCase();
+        if (key === "z" && !event.shiftKey) {
+          if (history.canUndo) {
+            event.preventDefault();
+            handleUndo();
+          }
+          return;
+        }
+        if (key === "y" || (key === "z" && event.shiftKey)) {
+          if (history.canRedo) {
+            event.preventDefault();
+            handleRedo();
+          }
+          return;
+        }
+      }
+
+      if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) {
         return;
       }
 
@@ -546,13 +580,13 @@ export function ImageViewer() {
         setPan({ x: 0, y: 0 });
       } else if (matchesShortcut(event, shortcuts.rotateRight)) {
         event.preventDefault();
-        setRotation((prev) => prev + (event.shiftKey ? -90 : 90));
+        rotateBy(event.shiftKey ? -90 : 90);
       } else if (matchesShortcut(event, shortcuts.flipHorizontal)) {
         event.preventDefault();
-        setFlipX((prev) => !prev);
+        toggleFlipH();
       } else if (matchesShortcut(event, shortcuts.flipVertical)) {
         event.preventDefault();
-        setFlipY((prev) => !prev);
+        toggleFlipV();
       } else if (matchesShortcut(event, shortcuts.fullscreen)) {
         event.preventDefault();
         void toggleFullscreen();
@@ -592,6 +626,13 @@ export function ImageViewer() {
     libraryItem,
     toggleFavorite,
     shortcuts,
+    history.canUndo,
+    history.canRedo,
+    handleUndo,
+    handleRedo,
+    rotateBy,
+    toggleFlipH,
+    toggleFlipV,
   ]);
 
   const handleWheel = (event: React.WheelEvent<HTMLDivElement>) => {
@@ -712,10 +753,10 @@ export function ImageViewer() {
           inspection?.exif.orientation ?? null,
           opts
         );
-        setEditedPreviewUrl((prev) => {
-          if (prev) URL.revokeObjectURL(prev);
-          return url;
-        });
+        history.commit(
+          (prev) => ({ ...prev, editedPreviewUrl: url }),
+          usedAi ? "AI Background Removal" : "Background Removal"
+        );
         showToast(
           usedAi
             ? "Background removed offline with RMBG-1.4 AI"
@@ -727,7 +768,7 @@ export function ImageViewer() {
         setStudioBusy(false);
       }
     },
-    [viewerPath, inspection?.exif.orientation, showToast]
+    [viewerPath, inspection?.exif.orientation, showToast, history]
   );
 
   const handleRunBrushErase = useCallback(async () => {
@@ -739,18 +780,17 @@ export function ImageViewer() {
         inspection?.exif.orientation ?? null,
         strokes
       );
-      setEditedPreviewUrl((prev) => {
-        if (prev) URL.revokeObjectURL(prev);
-        return url;
-      });
-      setStrokes([]);
+      history.commit(
+        (prev) => ({ ...prev, editedPreviewUrl: url, strokes: [] }),
+        "Magic Eraser"
+      );
       showToast("Erased painted region offline");
     } catch (err) {
       showToast(String(err));
     } finally {
       setStudioBusy(false);
     }
-  }, [viewerPath, inspection?.exif.orientation, strokes, showToast]);
+  }, [viewerPath, inspection?.exif.orientation, strokes, showToast, history]);
 
   const handleRunBrushBlur = useCallback(async () => {
     if (!viewerPath || strokes.length === 0) return;
@@ -762,18 +802,17 @@ export function ImageViewer() {
         strokes,
         14
       );
-      setEditedPreviewUrl((prev) => {
-        if (prev) URL.revokeObjectURL(prev);
-        return url;
-      });
-      setStrokes([]);
+      history.commit(
+        (prev) => ({ ...prev, editedPreviewUrl: url, strokes: [] }),
+        "Privacy Blur"
+      );
       showToast("Applied privacy blur");
     } catch (err) {
       showToast(String(err));
     } finally {
       setStudioBusy(false);
     }
-  }, [viewerPath, inspection?.exif.orientation, strokes, showToast]);
+  }, [viewerPath, inspection?.exif.orientation, strokes, showToast, history]);
 
   const handleSaveMarkupPng = useCallback(async () => {
     const img = imgRef.current;
@@ -832,14 +871,13 @@ export function ImageViewer() {
     canvas.toBlob((blob) => {
       if (!blob) return;
       const url = URL.createObjectURL(blob);
-      setEditedPreviewUrl((prev) => {
-        if (prev) URL.revokeObjectURL(prev);
-        return url;
-      });
-      setMarkups([]);
+      history.commit(
+        (prev) => ({ ...prev, editedPreviewUrl: url, markups: [] }),
+        "Flatten Markup"
+      );
       showToast("Markup flattened into preview");
     }, "image/png");
-  }, [markups, cropImageRect.width, showToast]);
+  }, [markups, cropImageRect.width, showToast, history]);
 
   if (!viewerPath) return null;
 
@@ -1167,8 +1205,24 @@ export function ImageViewer() {
                   color={markupColor}
                   strokes={strokes}
                   markups={markups}
-                  onAddStroke={(s) => setStrokes((prev) => [...prev, s])}
-                  onAddMarkup={(m) => setMarkups((prev) => [...prev, m])}
+                  onAddStroke={(s) =>
+                    history.commit(
+                      (prev) => ({ ...prev, strokes: [...prev.strokes, s] }),
+                      brushTool === "blur" ? "Blur Stroke" : "Erase Stroke"
+                    )
+                  }
+                  onAddMarkup={(m) =>
+                    history.commit(
+                      (prev) => ({ ...prev, markups: [...prev.markups, m] }),
+                      m.tool === "arrow"
+                        ? "Draw Arrow"
+                        : m.tool === "rect"
+                        ? "Draw Box"
+                        : m.tool === "highlighter"
+                        ? "Highlight"
+                        : "Draw Pen"
+                    )
+                  }
                 />
               )}
             </>
@@ -1253,12 +1307,12 @@ export function ImageViewer() {
               </Tooltip>
               <div className="viewer-ctrl-divider" />
               <Tooltip label="Rotate left" shortcut="Shift+R" placement="top">
-                <button type="button" className="viewer-ctrl-btn" onClick={() => setRotation((prev) => prev - 90)}>
+                <button type="button" className="viewer-ctrl-btn" onClick={() => rotateBy(-90)}>
                   <RotateLeftIcon size={16} />
                 </button>
               </Tooltip>
               <Tooltip label="Rotate right" shortcut="R" placement="top">
-                <button type="button" className="viewer-ctrl-btn" onClick={() => setRotation((prev) => prev + 90)}>
+                <button type="button" className="viewer-ctrl-btn" onClick={() => rotateBy(90)}>
                   <RotateRightIcon size={16} />
                 </button>
               </Tooltip>
@@ -1266,7 +1320,7 @@ export function ImageViewer() {
                 <button
                   type="button"
                   className={cn("viewer-ctrl-btn", flipX && "viewer-ctrl-btn--active")}
-                  onClick={() => setFlipX((prev) => !prev)}
+                  onClick={toggleFlipH}
                 >
                   <FlipHorizontalIcon size={16} />
                 </button>
@@ -1275,7 +1329,7 @@ export function ImageViewer() {
                 <button
                   type="button"
                   className={cn("viewer-ctrl-btn", flipY && "viewer-ctrl-btn--active")}
-                  onClick={() => setFlipY((prev) => !prev)}
+                  onClick={toggleFlipV}
                 >
                   <FlipVerticalIcon size={16} />
                 </button>
@@ -1308,9 +1362,14 @@ export function ImageViewer() {
             orientation={inspection?.exif.orientation ?? null}
             previewUrl={editedPreviewUrl ?? imageUrl}
             histogram={histogram}
-            recipe={{ ...recipe, rotation, flipH: flipX, flipV: flipY }}
-            canUndo={undoStack.length > 0}
-            canRedo={redoStack.length > 0}
+            recipe={recipe}
+            canUndo={history.canUndo}
+            canRedo={history.canRedo}
+            undoLabel={history.undoLabel}
+            redoLabel={history.redoLabel}
+            historyEntries={history.entries}
+            historyIndex={history.index}
+            onJumpHistory={handleJumpHistory}
             onChange={updateRecipe}
             onUndo={handleUndo}
             onRedo={handleRedo}
@@ -1343,20 +1402,21 @@ export function ImageViewer() {
             onMarkupColorChange={setMarkupColor}
             strokes={strokes}
             markups={markups}
-            onClearStrokes={() => setStrokes([])}
-            onClearMarkups={() => setMarkups([])}
-            onUndoMarkup={() => setMarkups((prev) => prev.slice(0, -1))}
+            onClearStrokes={() =>
+              history.commit((prev) => ({ ...prev, strokes: [] }), "Clear Strokes")
+            }
+            onClearMarkups={() =>
+              history.commit((prev) => ({ ...prev, markups: [] }), "Clear Markup")
+            }
+            onUndoMarkup={handleUndo}
             onRunBgRemove={handleRunBgRemove}
             onRunBrushErase={handleRunBrushErase}
             onRunBrushBlur={handleRunBrushBlur}
             onSaveMarkupPng={handleSaveMarkupPng}
             hasRasterEdits={Boolean(editedPreviewUrl)}
             onRevertRaster={() => {
-              setEditedPreviewUrl((prev) => {
-                if (prev) URL.revokeObjectURL(prev);
-                return null;
-              });
-              showToast("Reverted to original image");
+              history.commit((prev) => ({ ...prev, editedPreviewUrl: null }), "Revert Cutout");
+              showToast("Reverted to original image (Undo to restore)");
             }}
             busy={studioBusy}
           />

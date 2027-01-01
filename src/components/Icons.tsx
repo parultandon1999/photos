@@ -696,3 +696,13 @@ export function ResetIcon({ size = 13, className }: IconProps) {
     </svg>
   );
 }
+
+export function HistoryIcon({ size = 14, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <path d="M3.8 12a8.2 8.2 0 1 0 2.4-5.8L3.8 8.6" />
+      <path d="M3.8 4.6v4h4" />
+      <path d="M12 7.8v4.4l2.8 1.6" />
+    </svg>
+  );
+}
