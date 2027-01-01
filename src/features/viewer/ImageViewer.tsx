@@ -84,7 +84,7 @@ import { formatBytes } from "@/utils/formatters";
 
 type FitMode = "fit" | "width" | "height" | "actual" | "free";
 
-const MIN_ZOOM = 0.05;
+const HARD_MIN_ZOOM = 0.05;
 const MAX_ZOOM = 16;
 
 function fileNameFromPath(path: string): string {
@@ -185,9 +185,33 @@ export function ImageViewer({ isPopout = false }: { isPopout?: boolean } = {}) {
   const [fitMode, setFitMode] = useState<FitMode>("fit");
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [stageSize, setStageSize] = useState({ w: 0, h: 0 });
   const [isPanning, setIsPanning] = useState(false);
+  const [isWheelZooming, setIsWheelZooming] = useState(false);
+  const zoomRef = useRef(1);
+  const panRef = useRef({ x: 0, y: 0 });
+  const fitModeRef = useRef<FitMode>("fit");
+  const wheelEndTimerRef = useRef<number | null>(null);
   const panStartRef = useRef<{ x: number; y: number; px: number; py: number } | null>(null);
   const prefetchCacheRef = useRef<Map<string, { url: string; info: ImageInspection }>>(new Map());
+
+  useEffect(() => {
+    zoomRef.current = zoom;
+  }, [zoom]);
+
+  useEffect(() => {
+    panRef.current = pan;
+  }, [pan]);
+
+  useEffect(() => {
+    fitModeRef.current = fitMode;
+  }, [fitMode]);
+
+  useEffect(() => {
+    return () => {
+      if (wheelEndTimerRef.current !== null) window.clearTimeout(wheelEndTimerRef.current);
+    };
+  }, []);
 
   const currentIndex = viewerPath ? viewerSiblings.indexOf(viewerPath) : -1;
   const hasPrev = currentIndex > 0;
@@ -245,6 +269,9 @@ export function ImageViewer({ isPopout = false }: { isPopout?: boolean } = {}) {
       return null;
     });
     setNaturalSize(null);
+    zoomRef.current = 1;
+    panRef.current = { x: 0, y: 0 };
+    fitModeRef.current = "fit";
     setPan({ x: 0, y: 0 });
     setFitMode("fit");
     history.resetHistory(DEFAULT_EDIT_RECIPE, "Original");
@@ -399,6 +426,16 @@ export function ImageViewer({ isPopout = false }: { isPopout?: boolean } = {}) {
     };
   }, [showInfo, showEditor, viewerPath, inspection, histogram]);
 
+  const straightenDeg = recipe.straighten || 0;
+  const straightenRad = (Math.abs(straightenDeg) * Math.PI) / 180;
+  const straightenScale =
+    Math.abs(straightenDeg) > 0.05 && naturalSize && naturalSize.w > 0 && naturalSize.h > 0
+      ? Math.max(
+          Math.cos(straightenRad) + (naturalSize.h / naturalSize.w) * Math.sin(straightenRad),
+          (naturalSize.w / naturalSize.h) * Math.sin(straightenRad) + Math.cos(straightenRad)
+        )
+      : 1;
+
   const computeFitScale = useCallback(
     (mode: FitMode, rot: number): number => {
       const stage = stageRef.current;
@@ -425,26 +462,129 @@ export function ImageViewer({ isPopout = false }: { isPopout?: boolean } = {}) {
     [naturalSize]
   );
 
+  const getRenderedSize = useCallback(
+    (scale: number, rot: number): { w: number; h: number } => {
+      if (!naturalSize) return { w: 0, h: 0 };
+      const isSwapped = Math.abs(rot % 180) === 90;
+      const baseW = isSwapped ? naturalSize.h : naturalSize.w;
+      const baseH = isSwapped ? naturalSize.w : naturalSize.h;
+      const effScale = scale * straightenScale;
+      if (Math.abs(straightenDeg) <= 0.05) {
+        return { w: baseW * effScale, h: baseH * effScale };
+      }
+      const c = Math.cos(straightenRad);
+      const s = Math.sin(straightenRad);
+      return {
+        w: effScale * (baseW * c + baseH * s),
+        h: effScale * (baseW * s + baseH * c),
+      };
+    },
+    [naturalSize, straightenDeg, straightenRad, straightenScale]
+  );
+
+  const clampPan = useCallback(
+    (nextPan: { x: number; y: number }, scale: number, rot: number): { x: number; y: number } => {
+      const stage = stageRef.current;
+      if (!stage || !naturalSize) return { x: 0, y: 0 };
+      const stageW = stage.clientWidth;
+      const stageH = stage.clientHeight;
+      const rendered = getRenderedSize(scale, rot);
+      const maxX = Math.max(0, (rendered.w - stageW) / 2);
+      const maxY = Math.max(0, (rendered.h - stageH) / 2);
+      return {
+        x: maxX === 0 ? 0 : Math.max(-maxX, Math.min(maxX, nextPan.x)),
+        y: maxY === 0 ? 0 : Math.max(-maxY, Math.min(maxY, nextPan.y)),
+      };
+    },
+    [naturalSize, getRenderedSize]
+  );
+
+  const applyView = useCallback(
+    (nextMode: FitMode, nextZoom: number, nextPan: { x: number; y: number }) => {
+      fitModeRef.current = nextMode;
+      zoomRef.current = nextZoom;
+      panRef.current = nextPan;
+      setFitMode(nextMode);
+      setZoom(nextZoom);
+      setPan(nextPan);
+    },
+    []
+  );
+
+  const isPannable = useMemo(() => {
+    if (!imageUrl || !naturalSize || inspection?.isVideo || playingMotion) return false;
+    if (stageSize.w <= 0 || stageSize.h <= 0) return false;
+    const rendered = getRenderedSize(zoom, rotation);
+    return rendered.w > stageSize.w + 1 || rendered.h > stageSize.h + 1;
+  }, [imageUrl, naturalSize, inspection?.isVideo, playingMotion, stageSize, getRenderedSize, zoom, rotation]);
+
   useEffect(() => {
-    if (!naturalSize || fitMode === "free") return;
-    const apply = () => {
-      setZoom(computeFitScale(fitMode, rotation));
-      setPan({ x: 0, y: 0 });
-    };
-    apply();
     const stage = stageRef.current;
     if (!stage) return;
-    const observer = new ResizeObserver(apply);
+
+    const syncStage = () => {
+      const w = stage.clientWidth;
+      const h = stage.clientHeight;
+      setStageSize((prev) => (prev.w === w && prev.h === h ? prev : { w, h }));
+
+      if (!naturalSize) return;
+
+      const mode = fitModeRef.current;
+      if (mode !== "free") {
+        const nextScale = computeFitScale(mode, rotation);
+        applyView(mode, nextScale, { x: 0, y: 0 });
+      } else {
+        const minScale = Math.max(HARD_MIN_ZOOM, computeFitScale("fit", rotation));
+        if (zoomRef.current < minScale - 0.001) {
+          applyView("fit", minScale, { x: 0, y: 0 });
+        } else {
+          const clamped = clampPan(panRef.current, zoomRef.current, rotation);
+          if (clamped.x !== panRef.current.x || clamped.y !== panRef.current.y) {
+            panRef.current = clamped;
+            setPan(clamped);
+          }
+        }
+      }
+    };
+
+    syncStage();
+    const observer = new ResizeObserver(syncStage);
     observer.observe(stage);
     return () => observer.disconnect();
-  }, [naturalSize, fitMode, rotation, showInfo, showEditor, isFullscreen, computeFitScale]);
+  }, [
+    naturalSize,
+    fitMode,
+    rotation,
+    straightenScale,
+    showInfo,
+    showEditor,
+    showFilmstrip,
+    isFullscreen,
+    computeFitScale,
+    clampPan,
+    applyView,
+  ]);
 
   const zoomBy = useCallback(
     (factor: number) => {
-      setFitMode("free");
-      setZoom((prev) => Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, prev * factor)));
+      if (!naturalSize) return;
+      const minScale = Math.max(HARD_MIN_ZOOM, computeFitScale("fit", rotation));
+      const curZoom = zoomRef.current;
+      const rawZoom = curZoom * factor;
+      const nextZoom = Math.max(minScale, Math.min(MAX_ZOOM, rawZoom));
+      if (nextZoom <= minScale * 1.01) {
+        applyView("fit", minScale, { x: 0, y: 0 });
+        return;
+      }
+      const ratio = curZoom > 0 ? nextZoom / curZoom : 1;
+      const scaledPan = {
+        x: panRef.current.x * ratio,
+        y: panRef.current.y * ratio,
+      };
+      const clampedPan = clampPan(scaledPan, nextZoom, rotation);
+      applyView("free", nextZoom, clampedPan);
     },
-    []
+    [naturalSize, rotation, computeFitScale, clampPan, applyView]
   );
 
   const toggleFullscreen = useCallback(async () => {
@@ -674,38 +814,84 @@ export function ImageViewer({ isPopout = false }: { isPopout?: boolean } = {}) {
     toggleFlipV,
   ]);
 
-  const handleWheel = (event: React.WheelEvent<HTMLDivElement>) => {
-    if (!naturalSize) return;
-    event.preventDefault();
+  // Native non-passive wheel listener so mouse wheel & trackpad pinch-zoom never leak to WebView2
+  useEffect(() => {
     const stage = stageRef.current;
-    if (!stage) return;
-    const rect = stage.getBoundingClientRect();
-    const cursorX = event.clientX - (rect.left + rect.width / 2);
-    const cursorY = event.clientY - (rect.top + rect.height / 2);
-    const factor = event.deltaY < 0 ? 1.15 : 1 / 1.15;
-    const nextZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, zoom * factor));
-    const ratio = nextZoom / zoom;
-    setFitMode("free");
-    setPan((prev) => ({
-      x: cursorX - (cursorX - prev.x) * ratio,
-      y: cursorY - (cursorY - prev.y) * ratio,
-    }));
-    setZoom(nextZoom);
-  };
+    if (!stage || !naturalSize || inspection?.isVideo || playingMotion) return;
+
+    const onWheel = (event: WheelEvent) => {
+      event.preventDefault();
+      const rect = stage.getBoundingClientRect();
+      const cursorX = event.clientX - (rect.left + rect.width / 2);
+      const cursorY = event.clientY - (rect.top + rect.height / 2);
+
+      // Normalize delta across pixel / line / page modes
+      const rawDelta =
+        event.deltaMode === 1
+          ? event.deltaY * 24
+          : event.deltaMode === 2
+            ? event.deltaY * 240
+            : event.deltaY;
+      if (rawDelta === 0) return;
+
+      // Trackpad pinch emits ctrlKey: true with small pixel deltas; mouse wheels emit ~100-120px ticks
+      const sensitivity = event.ctrlKey ? 0.006 : 0.0018;
+      const factor = Math.min(1.4, Math.max(0.71, Math.exp(-rawDelta * sensitivity)));
+
+      const minScale = Math.max(HARD_MIN_ZOOM, computeFitScale("fit", rotation));
+      const curZoom = zoomRef.current;
+      const nextZoom = Math.max(minScale, Math.min(MAX_ZOOM, curZoom * factor));
+
+      setIsWheelZooming(true);
+      if (wheelEndTimerRef.current !== null) window.clearTimeout(wheelEndTimerRef.current);
+      wheelEndTimerRef.current = window.setTimeout(() => setIsWheelZooming(false), 160);
+
+      if (rawDelta > 0 && nextZoom <= minScale * 1.008) {
+        if (
+          fitModeRef.current !== "fit" ||
+          Math.abs(zoomRef.current - minScale) > 0.001 ||
+          panRef.current.x !== 0 ||
+          panRef.current.y !== 0
+        ) {
+          applyView("fit", minScale, { x: 0, y: 0 });
+        }
+        return;
+      }
+
+      const ratio = curZoom > 0 ? nextZoom / curZoom : 1;
+      const rawPan = {
+        x: cursorX - (cursorX - panRef.current.x) * ratio,
+        y: cursorY - (cursorY - panRef.current.y) * ratio,
+      };
+      const clampedPan = clampPan(rawPan, nextZoom, rotation);
+      applyView("free", nextZoom, clampedPan);
+    };
+
+    stage.addEventListener("wheel", onWheel, { passive: false });
+    return () => stage.removeEventListener("wheel", onWheel);
+  }, [naturalSize, inspection?.isVideo, playingMotion, rotation, computeFitScale, clampPan, applyView]);
 
   const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (event.button !== 0 || !naturalSize) return;
+    if (event.button !== 0 || !naturalSize || !isPannable) return;
     event.currentTarget.setPointerCapture(event.pointerId);
     setIsPanning(true);
-    panStartRef.current = { x: event.clientX, y: event.clientY, px: pan.x, py: pan.y };
+    panStartRef.current = {
+      x: event.clientX,
+      y: event.clientY,
+      px: panRef.current.x,
+      py: panRef.current.y,
+    };
   };
 
   const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
     if (!isPanning || !panStartRef.current) return;
-    setPan({
+    const rawPan = {
       x: panStartRef.current.px + (event.clientX - panStartRef.current.x),
       y: panStartRef.current.py + (event.clientY - panStartRef.current.y),
-    });
+    };
+    const clamped = clampPan(rawPan, zoomRef.current, rotation);
+    panRef.current = clamped;
+    setPan(clamped);
   };
 
   const handlePointerUp = () => {
@@ -713,10 +899,30 @@ export function ImageViewer({ isPopout = false }: { isPopout?: boolean } = {}) {
     panStartRef.current = null;
   };
 
-  const handleDoubleClick = () => {
-    if (!naturalSize) return;
-    setFitMode((prev) => (prev === "fit" ? "actual" : "fit"));
-    setPan({ x: 0, y: 0 });
+  const handleDoubleClick = (event: React.MouseEvent<HTMLDivElement>) => {
+    if (!naturalSize || inspection?.isVideo || playingMotion) return;
+    const stage = stageRef.current;
+    if (!stage) return;
+    const fitScale = Math.max(HARD_MIN_ZOOM, computeFitScale("fit", rotation));
+    const isAtFit = fitModeRef.current === "fit" || zoomRef.current <= fitScale * 1.02;
+
+    if (!isAtFit) {
+      applyView("fit", fitScale, { x: 0, y: 0 });
+      return;
+    }
+
+    const rect = stage.getBoundingClientRect();
+    const cursorX = event.clientX - (rect.left + rect.width / 2);
+    const cursorY = event.clientY - (rect.top + rect.height / 2);
+    const targetZoom = fitScale < 0.85 ? 1 : Math.min(MAX_ZOOM, fitScale * 2);
+    const ratio = zoomRef.current > 0 ? targetZoom / zoomRef.current : 1;
+    const rawPan = {
+      x: cursorX - (cursorX - panRef.current.x) * ratio,
+      y: cursorY - (cursorY - panRef.current.y) * ratio,
+    };
+    const clamped = clampPan(rawPan, targetZoom, rotation);
+    // Keep mode "free" so ResizeObserver preserves the cursor-anchored pan offset
+    applyView("free", targetZoom, clamped);
   };
 
   const handleRunOcr = useCallback(() => {
@@ -990,15 +1196,6 @@ export function ImageViewer({ isPopout = false }: { isPopout?: boolean } = {}) {
 
   if (!viewerPath) return null;
 
-  const straightenDeg = recipe.straighten || 0;
-  const straightenRad = (Math.abs(straightenDeg) * Math.PI) / 180;
-  const straightenScale =
-    Math.abs(straightenDeg) > 0.05 && naturalSize && naturalSize.w > 0 && naturalSize.h > 0
-      ? Math.max(
-          Math.cos(straightenRad) + (naturalSize.h / naturalSize.w) * Math.sin(straightenRad),
-          (naturalSize.w / naturalSize.h) * Math.sin(straightenRad) + Math.cos(straightenRad)
-        )
-      : 1;
   const transform = `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoom * straightenScale}) rotate(${rotation + straightenDeg}deg) scaleX(${flipX ? -1 : 1}) scaleY(${flipY ? -1 : 1})`;
   const displayName = inspection?.file.fileName ?? fileNameFromPath(viewerPath);
   const clipPath = `inset(${(recipe.cropY * 100).toFixed(2)}% ${((1 - recipe.cropX - recipe.cropW) * 100).toFixed(2)}% ${((1 - recipe.cropY - recipe.cropH) * 100).toFixed(2)}% ${(recipe.cropX * 100).toFixed(2)}%)`;
@@ -1420,10 +1617,9 @@ export function ImageViewer({ isPopout = false }: { isPopout?: boolean } = {}) {
           ref={stageRef}
           className={cn(
             "viewer-stage",
-            Boolean(imageUrl) && !isPanning && "viewer-stage--pannable",
+            isPannable && !isPanning && "viewer-stage--pannable",
             isPanning && "viewer-stage--panning"
           )}
-          onWheel={handleWheel}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
@@ -1528,7 +1724,7 @@ export function ImageViewer({ isPopout = false }: { isPopout?: boolean } = {}) {
                   className={cn(
                     "viewer-image",
                     "viewer-image--fade",
-                    !isPanning && "viewer-image--smooth",
+                    !isPanning && !isWheelZooming && "viewer-image--smooth",
                     (inspection?.image?.hasAlpha || Boolean(editedPreviewUrl)) && "viewer-image--alpha"
                   )}
                   style={{
