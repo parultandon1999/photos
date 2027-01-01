@@ -33,7 +33,7 @@ export function GalleryView() {
   const { selectedIds, toggleOne, selectAll, clearSelection } = useMultiSelect(libraryItems, !viewerPath);
 
   const densityGap =
-    settings.density === "compact" ? 6 : settings.density === "spacious" ? 14 : 10;
+    settings.density === "compact" ? 4 : settings.density === "spacious" ? 10 : 6;
 
   const grouped = useMemo(() => {
     if (sortField !== "date" || viewMode !== "grid") return null;

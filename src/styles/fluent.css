@@ -358,34 +358,33 @@
   animation: fluent-toast-in 240ms var(--ease-spring) both;
 }
 
-/* ---------- Gallery Tiles & Cards ---------- */
+/* ---------- Gallery Tiles & Cards (crisp square editorial style) ---------- */
 .photo-tile {
-  border-radius: 12px;
-  box-shadow: 0 1px 2px rgba(20, 20, 18, 0.05), 0 0 0 1px var(--glass-border);
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.06);
   transition:
-    transform 240ms var(--ease-fluent),
-    box-shadow 240ms var(--ease-fluent);
+    transform 220ms var(--ease-fluent),
+    box-shadow 220ms var(--ease-fluent);
 }
 
 .photo-tile:hover {
-  transform: translateY(-2px) scale(1.006);
-  box-shadow: var(--shadow-fluent-md), 0 0 0 1px var(--border-strong);
+  transform: none;
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.14), 0 0 0 1px rgba(15, 23, 42, 0.18);
 }
 
 .photo-tile:hover .photo-tile-img {
-  transform: scale(1.032);
+  transform: scale(1.022);
 }
 
 .photo-tile-img {
   transition:
-    opacity 260ms var(--ease-fluent),
-    transform 340ms var(--ease-fluent);
+    opacity 240ms var(--ease-fluent),
+    transform 280ms var(--ease-fluent);
 }
 
 .photo-tile-overlay {
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
-  transition: opacity 180ms var(--ease-fluent);
+  background: linear-gradient(transparent 0%, rgba(10, 12, 16, 0.68) 100%);
+  transition: opacity 160ms var(--ease-fluent);
 }
 
 .smart-card,

@@ -34,10 +34,10 @@ const OVERSCAN_PX = 650;
 
 function aspectRatioOf(item: MediaItem): number {
   if (item.aspectRatio && item.aspectRatio > 0.2 && item.aspectRatio < 5) {
-    return item.aspectRatio;
+    return Math.max(0.45, Math.min(2.8, item.aspectRatio));
   }
   if (item.width && item.height && item.height > 0) {
-    return Math.max(0.35, Math.min(4.0, item.width / item.height));
+    return Math.max(0.45, Math.min(2.8, item.width / item.height));
   }
   return 1.33;
 }
@@ -54,7 +54,10 @@ function findScrollParent(node: HTMLElement | null): HTMLElement | null {
   return null;
 }
 
-/** Justified-row adaptive layout with precomputed vertical offsets for true DOM virtualization. */
+const ROW_RHYTHM = [1.46, 0.96, 1.24, 1.04];
+
+/** Justified-row editorial layout: every tile respects its real aspect ratio while row heights
+ * alternate rhythmically so galleries feel varied and sharp (like Windows 11 Photos / Lightroom). */
 function buildJustifiedRows(
   items: MediaItem[],
   containerWidth: number,
@@ -68,30 +71,39 @@ function buildJustifiedRows(
   let ratioSum = 0;
   let runningTop = 0;
 
+  const getRowTarget = (rowIndex: number) =>
+    targetHeight * ROW_RHYTHM[rowIndex % ROW_RHYTHM.length];
+
   const flushRow = (isLast: boolean) => {
     if (currentRow.length === 0) return;
+    const rowIdx = rows.length;
+    const rowTarget = getRowTarget(rowIdx);
     const totalGap = gap * Math.max(currentRow.length - 1, 0);
     const availableW = Math.max(containerWidth - totalGap, 1);
 
     let rowHeight = availableW / ratioSum;
-    if (isLast && rowHeight > targetHeight * 1.35) {
-      rowHeight = targetHeight;
+    const maxCap = rowIdx === 0 ? targetHeight * 1.78 : targetHeight * 1.62;
+    const minCap = targetHeight * 0.68;
+
+    if (isLast && rowHeight > maxCap) {
+      rowHeight = Math.min(rowTarget * 1.15, maxCap);
     } else {
-      rowHeight = Math.max(targetHeight * 0.65, Math.min(rowHeight, targetHeight * 1.55));
+      rowHeight = Math.max(minCap, Math.min(rowHeight, maxCap));
     }
 
     const roundedH = Math.round(rowHeight);
     const tiles: LayoutTile[] = currentRow.map((item) => ({
       item,
-      width: Math.max(48, Math.floor(aspectRatioOf(item) * rowHeight)),
+      width: Math.max(56, Math.floor(aspectRatioOf(item) * rowHeight)),
       height: roundedH,
     }));
 
-    if (!isLast && tiles.length > 0) {
+    // Close tiny rounding gaps so justified rows align razor-sharp to the right edge
+    if ((!isLast || availableW / ratioSum <= maxCap) && tiles.length > 0) {
       const usedW = tiles.reduce((sum, t) => sum + t.width, 0) + totalGap;
       const diff = Math.floor(containerWidth - usedW);
-      if (Math.abs(diff) <= tiles.length * 4) {
-        tiles[tiles.length - 1].width = Math.max(48, tiles[tiles.length - 1].width + diff);
+      if (Math.abs(diff) <= tiles.length * 6) {
+        tiles[tiles.length - 1].width = Math.max(56, tiles[tiles.length - 1].width + diff);
       }
     }
 
@@ -112,9 +124,10 @@ function buildJustifiedRows(
     currentRow.push(item);
     ratioSum += ar;
 
+    const rowTarget = getRowTarget(rows.length);
     const totalGap = gap * (currentRow.length - 1);
-    const predictedWidth = ratioSum * targetHeight + totalGap;
-    if (predictedWidth >= containerWidth) {
+    const predictedWidth = ratioSum * rowTarget + totalGap;
+    if (predictedWidth >= containerWidth * 0.86) {
       flushRow(false);
     }
   }

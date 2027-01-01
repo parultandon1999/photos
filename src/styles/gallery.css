@@ -29,7 +29,7 @@
 .photo-tile {
   position: relative;
   overflow: hidden;
-  border-radius: var(--radius-md);
+  border-radius: 3px;
   background: var(--bg-input);
   cursor: pointer;
   flex-shrink: 0;

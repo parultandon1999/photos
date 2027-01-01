@@ -150,12 +150,12 @@
 
 /* Subtle architectural polish on gallery tiles & cards */
 .photo-tile {
-  border-radius: 10px;
-  box-shadow: 0 0 0 1px rgba(23, 23, 21, 0.04);
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px rgba(23, 23, 21, 0.06);
 }
 
 :root[data-theme="dark"] .photo-tile {
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.04);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08);
 }
 
 .photo-tile:hover {

@@ -55,29 +55,29 @@
   ${EndIf}
 !macroend
 
-; --- Native 64-bit OS Integration ("Open in Photos" + Default Apps) ---
+; --- Native 64-bit OS Integration ("Open in Photos" + Default Apps + Crisp Shortcut Icons) ---
 !macro NSIS_HOOK_POSTINSTALL
   SetRegView 64
   ${If} $MultiUser.InstallMode == "AllUsers"
     WriteRegStr HKLM "Software\Classes\SystemFileAssociations\image\shell\OpenInPhotos" "" "Open in Photos"
-    WriteRegStr HKLM "Software\Classes\SystemFileAssociations\image\shell\OpenInPhotos" "Icon" "$INSTDIR\${MAINBINARYNAME}.exe,0"
+    WriteRegStr HKLM "Software\Classes\SystemFileAssociations\image\shell\OpenInPhotos" "Icon" "$INSTDIR\assets\icon.ico,0"
     WriteRegStr HKLM "Software\Classes\SystemFileAssociations\image\shell\OpenInPhotos\command" "" '"$INSTDIR\${MAINBINARYNAME}.exe" "%1"'
 
     WriteRegStr HKLM "Software\Classes\Applications\${MAINBINARYNAME}.exe" "FriendlyAppName" "Photos"
     WriteRegStr HKLM "Software\Classes\Applications\${MAINBINARYNAME}.exe\shell\open\command" "" '"$INSTDIR\${MAINBINARYNAME}.exe" "%1"'
-    WriteRegStr HKLM "Software\Classes\Applications\${MAINBINARYNAME}.exe\DefaultIcon" "" "$INSTDIR\${MAINBINARYNAME}.exe,0"
+    WriteRegStr HKLM "Software\Classes\Applications\${MAINBINARYNAME}.exe\DefaultIcon" "" "$INSTDIR\assets\icon.ico,0"
 
     WriteRegStr HKLM "Software\Photos\Capabilities" "ApplicationName" "Photos"
     WriteRegStr HKLM "Software\Photos\Capabilities" "ApplicationDescription" "Fast, minimal 64-bit desktop photo viewer and offline editing studio"
     WriteRegStr HKLM "Software\RegisteredApplications" "Photos" "Software\Photos\Capabilities"
   ${Else}
     WriteRegStr HKCU "Software\Classes\SystemFileAssociations\image\shell\OpenInPhotos" "" "Open in Photos"
-    WriteRegStr HKCU "Software\Classes\SystemFileAssociations\image\shell\OpenInPhotos" "Icon" "$INSTDIR\${MAINBINARYNAME}.exe,0"
+    WriteRegStr HKCU "Software\Classes\SystemFileAssociations\image\shell\OpenInPhotos" "Icon" "$INSTDIR\assets\icon.ico,0"
     WriteRegStr HKCU "Software\Classes\SystemFileAssociations\image\shell\OpenInPhotos\command" "" '"$INSTDIR\${MAINBINARYNAME}.exe" "%1"'
 
     WriteRegStr HKCU "Software\Classes\Applications\${MAINBINARYNAME}.exe" "FriendlyAppName" "Photos"
     WriteRegStr HKCU "Software\Classes\Applications\${MAINBINARYNAME}.exe\shell\open\command" "" '"$INSTDIR\${MAINBINARYNAME}.exe" "%1"'
-    WriteRegStr HKCU "Software\Classes\Applications\${MAINBINARYNAME}.exe\DefaultIcon" "" "$INSTDIR\${MAINBINARYNAME}.exe,0"
+    WriteRegStr HKCU "Software\Classes\Applications\${MAINBINARYNAME}.exe\DefaultIcon" "" "$INSTDIR\assets\icon.ico,0"
 
     WriteRegStr HKCU "Software\Photos\Capabilities" "ApplicationName" "Photos"
     WriteRegStr HKCU "Software\Photos\Capabilities" "ApplicationDescription" "Fast, minimal 64-bit desktop photo viewer and offline editing studio"
@@ -85,15 +85,26 @@
   ${EndIf}
   SetRegView lastused
 
-  ; Always create a crisp Desktop shortcut unless /NS was passed
-  ${If} $NoShortcutMode != 1
-    ${If} $MultiUser.InstallMode == "AllUsers"
-      SetShellVarContext all
-    ${Else}
-      SetShellVarContext current
-    ${EndIf}
-    CreateShortCut "$DESKTOP\${PRODUCTNAME}.lnk" "$INSTDIR\${MAINBINARYNAME}.exe" "" "$INSTDIR\${MAINBINARYNAME}.exe" 0
+  ${If} $MultiUser.InstallMode == "AllUsers"
+    SetShellVarContext all
+  ${Else}
+    SetShellVarContext current
   ${EndIf}
+
+  ; Explicitly write Start Menu shortcut with the real icon (avoids broken ",0" IconLocation & stale cache)
+  CreateDirectory "$SMPROGRAMS\${PRODUCTNAME}"
+  Delete "$SMPROGRAMS\${PRODUCTNAME}\${PRODUCTNAME}.lnk"
+  CreateShortCut "$SMPROGRAMS\${PRODUCTNAME}\${PRODUCTNAME}.lnk" "$INSTDIR\${MAINBINARYNAME}.exe" "" "$INSTDIR\assets\icon.ico" 0
+
+  ; Always create a crisp Desktop shortcut with the real icon unless /NS was passed
+  ${If} $NoShortcutMode != 1
+    Delete "$DESKTOP\${PRODUCTNAME}.lnk"
+    CreateShortCut "$DESKTOP\${PRODUCTNAME}.lnk" "$INSTDIR\${MAINBINARYNAME}.exe" "" "$INSTDIR\assets\icon.ico" 0
+  ${EndIf}
+
+  ; Flush Windows Explorer & Start Menu icon cache immediately after install
+  System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
+  ExecWait '"$SYSDIR\ie4uinit.exe" -show'
 !macroend
 
 !macro NSIS_HOOK_POSTUNINSTALL
