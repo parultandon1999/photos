@@ -1,2 +1,2 @@
-// Phase 2 — Image metadata & histogram inspector panel module
-export {};
+export { MetadataPanel } from "@/features/metadata/MetadataPanel";
+export { HistogramCanvas } from "@/features/metadata/HistogramCanvas";

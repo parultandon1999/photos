@@ -238,3 +238,165 @@ export function WinCloseIcon() {
     </svg>
   );
 }
+
+/* Phase 2 — Viewer & Metadata icons */
+export function ZoomInIcon({ size = 17, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <circle cx="11" cy="11" r="6.4" />
+      <path d="m15.8 15.8 4.2 4.2" />
+      <path d="M11 8.4v5.2" />
+      <path d="M8.4 11h5.2" />
+    </svg>
+  );
+}
+
+export function ZoomOutIcon({ size = 17, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <circle cx="11" cy="11" r="6.4" />
+      <path d="m15.8 15.8 4.2 4.2" />
+      <path d="M8.4 11h5.2" />
+    </svg>
+  );
+}
+
+export function FitScreenIcon({ size = 17, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9" />
+      <path d="M15 4h3.5A1.5 1.5 0 0 1 20 5.5V9" />
+      <path d="M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15" />
+      <path d="M9 20H5.5A1.5 1.5 0 0 1 4 18.5V15" />
+    </svg>
+  );
+}
+
+export function RotateLeftIcon({ size = 17, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <path d="M7.2 8.2A6.6 6.6 0 1 1 5.4 13" />
+      <path d="M5.2 4.8v4h4" />
+    </svg>
+  );
+}
+
+export function RotateRightIcon({ size = 17, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <path d="M16.8 8.2A6.6 6.6 0 1 0 18.6 13" />
+      <path d="M18.8 4.8v4h-4" />
+    </svg>
+  );
+}
+
+export function FlipHorizontalIcon({ size = 17, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <path d="M12 3.5v17" strokeDasharray="2 2.5" />
+      <path d="M9 7.5 4.2 17h4.8V7.5Z" />
+      <path d="M15 7.5 19.8 17H15V7.5Z" />
+    </svg>
+  );
+}
+
+export function FlipVerticalIcon({ size = 17, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <path d="M3.5 12h17" strokeDasharray="2 2.5" />
+      <path d="M7.5 9 17 4.2V9H7.5Z" />
+      <path d="M7.5 15 17 19.8V15H7.5Z" />
+    </svg>
+  );
+}
+
+export function FullscreenIcon({ size = 17, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <path d="M4 9V4h5" />
+      <path d="M20 9V4h-5" />
+      <path d="M4 15v5h5" />
+      <path d="M20 15v5h-5" />
+    </svg>
+  );
+}
+
+export function ExitFullscreenIcon({ size = 17, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <path d="M9 4v5H4" />
+      <path d="M15 4v5h5" />
+      <path d="M9 20v-5H4" />
+      <path d="M15 20v-5h5" />
+    </svg>
+  );
+}
+
+export function ChevronLeftIcon({ size = 20, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <path d="m14.5 5.5-6 6.5 6 6.5" />
+    </svg>
+  );
+}
+
+export function ChevronRightIcon({ size = 20, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <path d="m9.5 5.5 6 6.5-6 6.5" />
+    </svg>
+  );
+}
+
+export function InfoIcon({ size = 17, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <circle cx="12" cy="12" r="8" />
+      <path d="M12 11.2v4.6" />
+      <circle cx="12" cy="8.2" r="0.8" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
+export function ArrowLeftIcon({ size = 17, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <path d="M19 12H5" />
+      <path d="m11 6-6 6 6 6" />
+    </svg>
+  );
+}
+
+export function WarningIcon({ size = 16, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <path d="M12 4.2 3.8 18.8a1.1 1.1 0 0 0 .95 1.7h14.5a1.1 1.1 0 0 0 .95-1.7L12 4.2Z" />
+      <path d="M12 10v4" />
+      <circle cx="12" cy="16.8" r="0.7" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
+export function FitWidthIcon({ size = 17, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <path d="M4 5.5v13" />
+      <path d="M20 5.5v13" />
+      <path d="M7.5 12h9" />
+      <path d="m10 9.5-2.5 2.5L10 14.5" />
+      <path d="m14 9.5 2.5 2.5L14 14.5" />
+    </svg>
+  );
+}
+
+export function FitHeightIcon({ size = 17, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <path d="M5.5 4h13" />
+      <path d="M5.5 20h13" />
+      <path d="M12 7.5v9" />
+      <path d="m9.5 10 2.5-2.5L14.5 10" />
+      <path d="m9.5 14 2.5 2.5L14.5 14" />
+    </svg>
+  );
+}

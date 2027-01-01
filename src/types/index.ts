@@ -42,3 +42,79 @@ export const DEFAULT_SETTINGS: AppSettings = {
   defaultSortDirection: "desc",
   reducedMotion: false,
 };
+
+export type FormatCategory =
+  | "standard"
+  | "modern"
+  | "professional"
+  | "raw"
+  | "vector"
+  | "unknown";
+
+export type SupportStatus = "supported" | "requires_external_codec" | "unsupported";
+
+export interface FormatDescriptor {
+  id: string;
+  label: string;
+  mimeType: string;
+  extensions: string[];
+  category: FormatCategory;
+  status: SupportStatus;
+  note: string;
+}
+
+export interface DetectedFormat {
+  descriptor: FormatDescriptor;
+  detectedBy: string;
+  fileExtension: string;
+  extensionMismatch: boolean;
+}
+
+export interface DecodedImageMeta {
+  width: number;
+  height: number;
+  colorSpace: string;
+  bitDepth: number;
+  hasAlpha: boolean;
+}
+
+export interface FileInfo {
+  fileName: string;
+  fullPath: string;
+  extension: string;
+  sizeBytes: number;
+  createdAt: string | null;
+  modifiedAt: string | null;
+}
+
+export interface ExifInfo {
+  orientation: number | null;
+  dateTaken: string | null;
+  cameraMake: string | null;
+  cameraModel: string | null;
+  lensModel: string | null;
+  iso: number | null;
+  aperture: string | null;
+  shutterSpeed: string | null;
+  focalLength: string | null;
+  colorSpace: string | null;
+  gpsLatitude: number | null;
+  gpsLongitude: number | null;
+}
+
+export interface ImageInspection {
+  file: FileInfo;
+  format: DetectedFormat;
+  image: DecodedImageMeta | null;
+  exif: ExifInfo;
+  decodeError: string | null;
+}
+
+export interface HistogramData {
+  red: number[];
+  green: number[];
+  blue: number[];
+  luminance: number[];
+  maxValue: number;
+  samplePixels: number;
+}

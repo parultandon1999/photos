@@ -32,7 +32,7 @@ export function Toolbar() {
     sortDirection,
     setSortDirection,
     searchInputRef,
-    showToast,
+    openImageViewer,
   } = useAppStore();
 
   const [sortOpen, setSortOpen] = useState(false);
@@ -54,7 +54,7 @@ export function Toolbar() {
   };
 
   const handleImportClick = () => {
-    showToast("Folder importing will be added in Phase 3 (Library).");
+    void openImageViewer();
   };
 
   return (

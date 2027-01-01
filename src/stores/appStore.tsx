@@ -18,7 +18,13 @@ import {
   SortField,
   ViewMode,
 } from "@/types";
-import { getAppInfo, loadSettings, saveSettings } from "@/services/tauriClient";
+import {
+  getAppInfo,
+  listSiblingImages,
+  loadSettings,
+  pickImageFile,
+  saveSettings,
+} from "@/services/tauriClient";
 import { useTheme } from "@/hooks/useTheme";
 
 interface AppContextValue {
@@ -40,6 +46,12 @@ interface AppContextValue {
   toastMessage: string | null;
   showToast: (message: string) => void;
   searchInputRef: React.RefObject<HTMLInputElement | null>;
+  // Phase 2 — Image Viewer
+  viewerPath: string | null;
+  viewerSiblings: string[];
+  openImageViewer: (explicitPath?: string) => Promise<void>;
+  closeImageViewer: () => void;
+  navigateViewer: (delta: -1 | 1) => void;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -56,6 +68,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
   const [appInfo, setAppInfo] = useState<AppInfo | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [viewerPath, setViewerPath] = useState<string | null>(null);
+  const [viewerSiblings, setViewerSiblings] = useState<string[]>([]);
   const toastTimerRef = useRef<number | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -134,6 +148,48 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [updateSettings]
   );
 
+  const openImageViewer = useCallback(
+    async (explicitPath?: string) => {
+      try {
+        const target = explicitPath ?? (await pickImageFile());
+        if (!target) return;
+        setViewerPath(target);
+        setViewerSiblings([target]);
+
+        listSiblingImages(target)
+          .then((list) => {
+            if (list.length > 0) {
+              setViewerSiblings(list);
+            }
+          })
+          .catch(() => {
+            // Keep single image navigable even if parent folder listing is denied
+          });
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : "Could not open image.");
+      }
+    },
+    [showToast]
+  );
+
+  const closeImageViewer = useCallback(() => {
+    setViewerPath(null);
+    setViewerSiblings([]);
+  }, []);
+
+  const navigateViewer = useCallback(
+    (delta: -1 | 1) => {
+      if (!viewerPath || viewerSiblings.length === 0) return;
+      const idx = viewerSiblings.indexOf(viewerPath);
+      if (idx < 0) return;
+      const nextIdx = idx + delta;
+      if (nextIdx >= 0 && nextIdx < viewerSiblings.length) {
+        setViewerPath(viewerSiblings[nextIdx]);
+      }
+    },
+    [viewerPath, viewerSiblings]
+  );
+
   const value = useMemo<AppContextValue>(
     () => ({
       activeSection,
@@ -154,6 +210,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
       toastMessage,
       showToast,
       searchInputRef,
+      viewerPath,
+      viewerSiblings,
+      openImageViewer,
+      closeImageViewer,
+      navigateViewer,
     }),
     [
       activeSection,
@@ -171,6 +232,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
       settingsReady,
       toastMessage,
       showToast,
+      viewerPath,
+      viewerSiblings,
+      openImageViewer,
+      closeImageViewer,
+      navigateViewer,
     ]
   );
 

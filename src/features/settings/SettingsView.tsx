@@ -1,6 +1,8 @@
+import { useEffect, useState } from "react";
 import { MonitorIcon, MoonIcon, SunIcon } from "@/components/Icons";
+import { getSupportedFormats } from "@/services/tauriClient";
 import { useAppStore } from "@/stores/appStore";
-import { DensityMode, SortField, ThemeMode } from "@/types";
+import { DensityMode, FormatDescriptor, SortField, ThemeMode } from "@/types";
 import { cn } from "@/utils/cn";
 
 const THEME_OPTIONS: Array<{ value: ThemeMode; label: string; icon: React.ReactNode }> = [
@@ -26,6 +28,15 @@ const SORT_FIELDS: Array<{ value: SortField; label: string }> = [
 export function SettingsView() {
   const { settings, updateSettings, setSortField, setViewMode, appInfo, resolvedTheme } =
     useAppStore();
+  const [formats, setFormats] = useState<FormatDescriptor[]>([]);
+
+  useEffect(() => {
+    getSupportedFormats()
+      .then(setFormats)
+      .catch(() => {});
+  }, []);
+
+  const supportedCount = formats.filter((f) => f.status === "supported").length;
 
   return (
     <section aria-label="Settings">
@@ -202,6 +213,39 @@ export function SettingsView() {
           </div>
         </div>
 
+        {formats.length > 0 && (
+          <div className="settings-section">
+            <h2 className="settings-section-title">
+              Decoder Registry ({supportedCount} active / {formats.length} detected)
+            </h2>
+            <div className="formats-grid">
+              {formats.map((format) => {
+                const active = format.status === "supported";
+                return (
+                  <div key={format.id} className="format-chip">
+                    <div className="format-chip-top">
+                      <span className="format-chip-name">{format.label}</span>
+                      <span
+                        className={cn(
+                          "format-status-dot",
+                          active ? "format-status-dot--supported" : "format-status-dot--planned"
+                        )}
+                        title={active ? "Active pure-Rust decoder" : format.note}
+                      />
+                    </div>
+                    <span className="format-chip-ext">
+                      {format.extensions.map((e) => `.${e}`).join(" ")}
+                    </span>
+                    <span className="format-chip-note">
+                      {active ? "Active" : format.note}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         <div className="settings-section">
           <h2 className="settings-section-title">About</h2>
 
@@ -209,7 +253,7 @@ export function SettingsView() {
             <div className="settings-row-info">
               <span className="settings-row-label">{appInfo?.name ?? "Photos"}</span>
               <span className="settings-row-desc">
-                Version {appInfo?.version ?? "0.1.0"} · {appInfo?.phase ?? "Phase 1 — Foundation"}
+                Version {appInfo?.version ?? "0.1.0"} · {appInfo?.phase ?? "Phase 2 — Image Engine"}
               </span>
             </div>
             <span className="range-value" style={{ minWidth: "auto" }}>

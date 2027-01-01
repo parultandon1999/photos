@@ -1,5 +1,13 @@
 import { invoke } from "@tauri-apps/api/core";
-import { AppInfo, AppSettings, DEFAULT_SETTINGS } from "@/types";
+import { open } from "@tauri-apps/plugin-dialog";
+import {
+  AppInfo,
+  AppSettings,
+  DEFAULT_SETTINGS,
+  FormatDescriptor,
+  HistogramData,
+  ImageInspection,
+} from "@/types";
 
 const LOCAL_STORAGE_KEY = "photos.settings.v1";
 
@@ -12,7 +20,7 @@ export async function getAppInfo(): Promise<AppInfo> {
     return {
       name: "Photos",
       version: "0.1.0",
-      phase: "Phase 1 — Foundation",
+      phase: "Phase 2 — Image Engine",
       platform: "web-preview",
       arch: "unknown",
       configPath: "localStorage",
@@ -42,4 +50,86 @@ export async function saveSettings(settings: AppSettings): Promise<AppSettings> 
     return settings;
   }
   return invoke<AppSettings>("save_settings", { settings });
+}
+
+export async function getSupportedFormats(): Promise<FormatDescriptor[]> {
+  if (!isTauriEnvironment()) {
+    return [];
+  }
+  return invoke<FormatDescriptor[]>("get_supported_formats");
+}
+
+export async function pickImageFile(): Promise<string | null> {
+  if (!isTauriEnvironment()) {
+    return null;
+  }
+  const selected = await open({
+    multiple: false,
+    directory: false,
+    title: "Open Image",
+    filters: [
+      {
+        name: "Supported Images",
+        extensions: [
+          "jpg",
+          "jpeg",
+          "jpe",
+          "png",
+          "apng",
+          "webp",
+          "gif",
+          "bmp",
+          "dib",
+          "tif",
+          "tiff",
+          "qoi",
+          "ico",
+          "tga",
+          "targa",
+          "dds",
+          "hdr",
+          "exr",
+          "pnm",
+          "pbm",
+          "pgm",
+          "ppm",
+          "svg",
+        ],
+      },
+      {
+        name: "All Files (inspect format)",
+        extensions: ["*"],
+      },
+    ],
+  });
+  return typeof selected === "string" ? selected : null;
+}
+
+export async function inspectImage(path: string): Promise<ImageInspection> {
+  return invoke<ImageInspection>("inspect_image", { path });
+}
+
+export async function decodeImageToBlobUrl(
+  path: string,
+  orientation: number | null,
+  maxDimension: number | null = 4096
+): Promise<string> {
+  const bytes = await invoke<ArrayBuffer>("decode_image", {
+    path,
+    orientation,
+    maxDimension,
+  });
+  const blob = new Blob([bytes], { type: "image/png" });
+  return URL.createObjectURL(blob);
+}
+
+export async function getImageHistogram(
+  path: string,
+  orientation: number | null
+): Promise<HistogramData> {
+  return invoke<HistogramData>("get_image_histogram", { path, orientation });
+}
+
+export async function listSiblingImages(path: string): Promise<string[]> {
+  return invoke<string[]>("list_sibling_images", { path });
 }

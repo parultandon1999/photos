@@ -1,10 +1,9 @@
-import { HomeIcon } from "@/components/Icons";
-import { EmptyState } from "@/components/EmptyState";
+import { HomeIcon, PlusIcon } from "@/components/Icons";
 import { Toolbar } from "@/components/Toolbar";
 import { useAppStore } from "@/stores/appStore";
 
 export function GalleryView() {
-  const { searchQuery, viewMode, sortField, sortDirection } = useAppStore();
+  const { searchQuery, viewMode, sortField, sortDirection, openImageViewer } = useAppStore();
 
   return (
     <section className="gallery-view" aria-label="All Photos">
@@ -23,16 +22,30 @@ export function GalleryView() {
         <span className="date-group-rule" aria-hidden="true" />
       </div>
 
-      <EmptyState
-        icon={<HomeIcon size={22} />}
-        title={searchQuery ? `No matches for "${searchQuery}"` : "Your library is ready"}
-        description={
-          searchQuery
+      <div className="empty-state">
+        <div className="empty-state-icon">
+          <HomeIcon size={22} />
+        </div>
+        <h2 className="empty-state-title">
+          {searchQuery ? `No matches for "${searchQuery}"` : "Open or drop an image to view"}
+        </h2>
+        <p className="empty-state-description">
+          {searchQuery
             ? "No indexed photos match this query yet. Full local search activates once folders are imported in Phase 3."
-            : "The application shell, themes, and custom design system are active. Next phases add universal decoding, SQLite indexing, and adaptive thumbnails."
-        }
-        badge="Phase 1 — Foundation"
-      />
+            : "The Image Engine is active with magic-byte format detection, pure-Rust decoders, smooth zoom/pan, EXIF inspection, and RGB histograms. Drag any image onto this window or open one below."}
+        </p>
+        {!searchQuery && (
+          <button
+            type="button"
+            className="secondary-btn"
+            onClick={() => void openImageViewer()}
+          >
+            <PlusIcon size={15} />
+            <span>Open image</span>
+          </button>
+        )}
+        <span className="empty-state-badge">Phase 2 — Image Engine</span>
+      </div>
     </section>
   );
 }
