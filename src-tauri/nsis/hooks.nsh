@@ -20,12 +20,12 @@
 ; --- Welcome Page Copy ---
 !define MUI_WELCOMEPAGE_TITLE "Install Photos (64-bit)"
 !define MUI_WELCOMEPAGE_TITLE_3LINES
-!define MUI_WELCOMEPAGE_TEXT "A fast, minimal 64-bit photo viewer, library manager, and offline editing studio for Windows.$\r$\n$\r$\n  •  Native 64-bit engine with HEIC, AVIF, RAW, JXL & video playback$\r$\n  •  Non-destructive studio editing & optional local AI background removal$\r$\n  •  Install system-wide to C:\Program Files\Photos or just for your account$\r$\n$\r$\nClick Next to choose your installation options."
+!define MUI_WELCOMEPAGE_TEXT "A fast, minimal 64-bit photo viewer, library manager, and offline editing studio for Windows.$\r$\n$\r$\n  •  Native 64-bit engine with HEIC, AVIF, RAW, JXL & video playback$\r$\n  •  Non-destructive studio editing & optional local AI background removal$\r$\n  •  Install for all users or just for your Windows account$\r$\n$\r$\nClick Next to choose your installation options."
 
 ; --- Directory & Scope Copy ---
-!define MULTIUSER_INSTALLMODEPAGE_TEXT_TOP "Choose whether to install Photos (64-bit) system-wide in Program Files or only for your Windows account."
-!define MULTIUSER_INSTALLMODEPAGE_TEXT_ALLUSERS "Install for anyone using this computer (C:\Program Files\Photos)"
-!define MULTIUSER_INSTALLMODEPAGE_TEXT_CURRENTUSER "Install just for me (AppData\Local\Photos)"
+!define MULTIUSER_INSTALLMODEPAGE_TEXT_TOP "Choose whether to install Photos (64-bit) for all users or only for your Windows account."
+!define MULTIUSER_INSTALLMODEPAGE_TEXT_ALLUSERS "Install for anyone using this computer"
+!define MULTIUSER_INSTALLMODEPAGE_TEXT_CURRENTUSER "Install just for me"
 !define MUI_DIRECTORYPAGE_TEXT_TOP "Setup will install Photos (64-bit) and its ONNX DirectML runtime into the following folder. Click Next to continue or Browse to choose another location."
 
 ; --- Finish Page ---
