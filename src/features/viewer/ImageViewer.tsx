@@ -71,6 +71,7 @@ export function ImageViewer() {
     viewerSiblings,
     closeImageViewer,
     navigateViewer,
+    goToViewerIndex,
     libraryItems,
     toggleFavorite,
     revealItemInExplorer,
@@ -107,7 +108,7 @@ export function ImageViewer() {
   const [flipY, setFlipY] = useState(false);
   const [isPanning, setIsPanning] = useState(false);
   const panStartRef = useRef<{ x: number; y: number; px: number; py: number } | null>(null);
-  const activeBlobRef = useRef<string | null>(null);
+  const prefetchCacheRef = useRef<Map<string, { url: string; info: ImageInspection }>>(new Map());
 
   // Non-destructive editor recipe + Undo/Redo stacks
   const [recipe, setRecipe] = useState<EditRecipe>(DEFAULT_EDIT_RECIPE);
@@ -118,24 +119,44 @@ export function ImageViewer() {
   const hasPrev = currentIndex > 0;
   const hasNext = currentIndex >= 0 && currentIndex < viewerSiblings.length - 1;
 
-  const revokeActiveBlob = useCallback(() => {
-    if (activeBlobRef.current) {
-      URL.revokeObjectURL(activeBlobRef.current);
-      activeBlobRef.current = null;
+  const clearPrefetchCache = useCallback(() => {
+    for (const entry of prefetchCacheRef.current.values()) {
+      URL.revokeObjectURL(entry.url);
     }
+    prefetchCacheRef.current.clear();
   }, []);
+
+  const putPrefetchEntry = useCallback(
+    (path: string, entry: { url: string; info: ImageInspection }) => {
+      const cache = prefetchCacheRef.current;
+      const existing = cache.get(path);
+      if (existing) {
+        if (existing.url !== entry.url) URL.revokeObjectURL(existing.url);
+        cache.delete(path);
+      }
+      cache.set(path, entry);
+      // Bounded 4-image cache keeps adjacent navigation instant without runaway RAM
+      while (cache.size > 4) {
+        const oldestKey = cache.keys().next().value;
+        if (oldestKey === undefined) break;
+        const old = cache.get(oldestKey);
+        if (old) URL.revokeObjectURL(old.url);
+        cache.delete(oldestKey);
+      }
+    },
+    []
+  );
 
   useEffect(() => {
     if (!viewerPath) {
       setSlideshowActive(false);
       setCompareOpen(false);
+      clearPrefetchCache();
       return;
     }
     let cancelled = false;
 
-    setLoading(true);
     setError(null);
-    setInspection(null);
     setHistogram(null);
     setNaturalSize(null);
     setRotation(0);
@@ -146,7 +167,17 @@ export function ImageViewer() {
     setRecipe(DEFAULT_EDIT_RECIPE);
     setUndoStack([]);
     setRedoStack([]);
-    revokeActiveBlob();
+
+    const cached = prefetchCacheRef.current.get(viewerPath);
+    if (cached) {
+      setInspection(cached.info);
+      setImageUrl(cached.url);
+      setLoading(false);
+      return;
+    }
+
+    setLoading(true);
+    setInspection(null);
     setImageUrl(null);
 
     (async () => {
@@ -166,7 +197,7 @@ export function ImageViewer() {
           URL.revokeObjectURL(blobUrl);
           return;
         }
-        activeBlobRef.current = blobUrl;
+        putPrefetchEntry(viewerPath, { url: blobUrl, info });
         setImageUrl(blobUrl);
         setLoading(false);
       } catch (err) {
@@ -179,7 +210,39 @@ export function ImageViewer() {
     return () => {
       cancelled = true;
     };
-  }, [viewerPath, revokeActiveBlob]);
+  }, [viewerPath, clearPrefetchCache, putPrefetchEntry]);
+
+  // Prefetch next & previous sibling images silently in background
+  useEffect(() => {
+    if (!viewerPath || loading || viewerSiblings.length <= 1) return;
+    const neighbors = [
+      currentIndex + 1 < viewerSiblings.length ? viewerSiblings[currentIndex + 1] : null,
+      currentIndex - 1 >= 0 ? viewerSiblings[currentIndex - 1] : null,
+    ].filter((p): p is string => Boolean(p));
+
+    let cancelled = false;
+    for (const neighborPath of neighbors) {
+      if (prefetchCacheRef.current.has(neighborPath)) continue;
+      void (async () => {
+        try {
+          const info = await inspectImage(neighborPath);
+          if (cancelled || info.decodeError) return;
+          const url = await decodeImageToBlobUrl(neighborPath, info.exif.orientation, 4096);
+          if (cancelled) {
+            URL.revokeObjectURL(url);
+            return;
+          }
+          putPrefetchEntry(neighborPath, { url, info });
+        } catch {
+          // Ignore prefetch failures silently
+        }
+      })();
+    }
+
+    return () => {
+      cancelled = true;
+    };
+  }, [viewerPath, loading, currentIndex, viewerSiblings, putPrefetchEntry]);
 
   // Load persisted non-destructive edit recipe when opening a library item
   useEffect(() => {
@@ -199,7 +262,7 @@ export function ImageViewer() {
     };
   }, [libraryItem]);
 
-  // Slideshow timer loop
+  // Slideshow timer loop (wraps smoothly back to the first image)
   useEffect(() => {
     if (!slideshowActive || !viewerPath || viewerSiblings.length <= 1 || compareOpen) return;
     const ms = Math.max(1, settings.slideshowIntervalSec || 4) * 1000;
@@ -207,29 +270,24 @@ export function ImageViewer() {
       if (hasNext) {
         navigateViewer(1);
       } else {
-        // Loop back to beginning
-        const first = viewerSiblings[0];
-        if (first && first !== viewerPath) {
-          navigateViewer(-currentIndex as -1);
-        }
-        setSlideshowActive(false);
+        goToViewerIndex(0);
       }
     }, ms);
     return () => window.clearInterval(timer);
   }, [
     slideshowActive,
     viewerPath,
-    viewerSiblings,
+    viewerSiblings.length,
     settings.slideshowIntervalSec,
     compareOpen,
     hasNext,
     navigateViewer,
-    currentIndex,
+    goToViewerIndex,
   ]);
 
   useEffect(() => {
-    return () => revokeActiveBlob();
-  }, [revokeActiveBlob]);
+    return () => clearPrefetchCache();
+  }, [clearPrefetchCache]);
 
   useEffect(() => {
     if (!showInfo || !viewerPath || !inspection || inspection.decodeError || histogram) return;
@@ -654,7 +712,13 @@ export function ImageViewer() {
         >
           {slideshowActive && (
             <div className="slideshow-progress" aria-hidden="true">
-              <div className="slideshow-progress-bar" style={{ width: "100%" }} />
+              <div
+                key={viewerPath}
+                className="slideshow-progress-bar"
+                style={{
+                  animation: `slideshow-fill ${Math.max(1, settings.slideshowIntervalSec || 4)}s linear forwards`,
+                }}
+              />
             </div>
           )}
 

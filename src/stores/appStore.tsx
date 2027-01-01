@@ -86,6 +86,7 @@ interface AppContextValue {
   openFromLibraryList: (path: string, siblingPaths: string[]) => void;
   closeImageViewer: () => void;
   navigateViewer: (delta: -1 | 1) => void;
+  goToViewerIndex: (index: number) => void;
   // Phase 3 — Library
   libraryItems: MediaItem[];
   libraryTotal: number;
@@ -358,6 +359,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [viewerPath, viewerSiblings]
   );
 
+  const goToViewerIndex = useCallback(
+    (index: number) => {
+      if (index >= 0 && index < viewerSiblings.length) {
+        setViewerPath(viewerSiblings[index]);
+      }
+    },
+    [viewerSiblings]
+  );
+
   const addFolderToLibrary = useCallback(
     async (explicitPath?: string) => {
       try {
@@ -584,6 +594,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       openFromLibraryList,
       closeImageViewer,
       navigateViewer,
+      goToViewerIndex,
       libraryItems,
       libraryTotal,
       folders,
@@ -632,6 +643,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       openFromLibraryList,
       closeImageViewer,
       navigateViewer,
+      goToViewerIndex,
       libraryItems,
       libraryTotal,
       folders,

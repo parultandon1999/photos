@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { TitleBar } from "@/components/TitleBar";
 import { Sidebar } from "@/components/Sidebar";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { GalleryView } from "@/features/gallery/GalleryView";
 import { FavoritesView } from "@/features/favorites/FavoritesView";
 import { AlbumsView } from "@/features/albums/AlbumsView";
@@ -101,8 +102,12 @@ function WorkspaceRouter() {
     <div className="app-shell">
       <TitleBar />
       <Sidebar />
-      <main className="workspace">{renderView()}</main>
-      <ImageViewer />
+      <main className="workspace">
+        <ErrorBoundary>{renderView()}</ErrorBoundary>
+      </main>
+      <ErrorBoundary>
+        <ImageViewer />
+      </ErrorBoundary>
       {isDragOver && (
         <div className="drop-overlay" aria-hidden="true">
           <div className="drop-overlay-card">Drop image to open in Photos</div>

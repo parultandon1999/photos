@@ -60,3 +60,112 @@ pub fn run() {
         .run(tauri::generate_context!())
         .expect("error while running Photos application");
 }
+
+#[cfg(test)]
+mod integration_tests {
+    use crate::database::models::{LibraryQuery, UpsertMediaRecord};
+    use crate::database::Database;
+    use crate::image_engine::editor::{export_edited_image, EditRecipe};
+    use crate::image_engine::formats::{detect_format, FormatId};
+    use crate::metadata::inspect_image;
+    use crate::services::duplicates::find_exact_duplicates;
+    use crate::thumbnails::{compute_thumb_key, get_or_generate_thumbnail};
+    use image::{ImageBuffer, Rgb};
+    use std::fs;
+
+    #[test]
+    fn full_desktop_workflow_end_to_end() {
+        let root = std::env::temp_dir().join("photos_e2e_workflow_test");
+        let _ = fs::remove_dir_all(&root);
+        let cache_dir = root.join("thumbs");
+        fs::create_dir_all(&cache_dir).expect("create temp dirs");
+
+        let img_a = root.join("alpha.png");
+        let img_b_dup = root.join("alpha_copy.png");
+        let exported = root.join("alpha_edited.jpg");
+
+        let synthetic = ImageBuffer::from_fn(120, 80, |x, y| {
+            Rgb([(x * 2) as u8, (y * 3) as u8, 140u8])
+        });
+        synthetic.save(&img_a).expect("save alpha.png");
+        fs::copy(&img_a, &img_b_dup).expect("copy duplicate");
+
+        // 1. Magic-byte detection & inspection
+        let detected = detect_format(&img_a).expect("detect format");
+        assert_eq!(detected.descriptor.id, FormatId::Png);
+        let inspection = inspect_image(&img_a).expect("inspect");
+        assert_eq!(inspection.image.as_ref().unwrap().width, 120);
+
+        // 2. Thumbnail generation & disk cache hit
+        let tkey = compute_thumb_key(&inspection.file.full_path, inspection.file.size_bytes as i64, None);
+        let (bytes1, _) = get_or_generate_thumbnail(&cache_dir, &img_a, &tkey, None, true).expect("thumb gen");
+        let (bytes2, _) = get_or_generate_thumbnail(&cache_dir, &img_a, &tkey, None, true).expect("thumb cache");
+        assert_eq!(bytes1, bytes2);
+
+        // 3. SQLite index, favorites, albums, and edit recipe persistence
+        let db = Database::open_in_memory().expect("db");
+        let folder = db.add_or_get_folder(&root.to_string_lossy(), "Test").expect("folder");
+        let make_rec = |p: &std::path::Path, name: &str| UpsertMediaRecord {
+            folder_id: folder.id,
+            path: p.to_string_lossy().into_owned(),
+            file_name: name.to_string(),
+            extension: "png".to_string(),
+            format_id: "png".to_string(),
+            format_label: "PNG".to_string(),
+            mime_type: "image/png".to_string(),
+            support_status: "supported".to_string(),
+            size_bytes: fs::metadata(p).unwrap().len() as i64,
+            width: Some(120),
+            height: Some(80),
+            orientation: Some(1),
+            aspect_ratio: Some(1.5),
+            date_taken: None,
+            modified_at: None,
+            created_at: None,
+            camera_make: None,
+            camera_model: None,
+            lens_model: None,
+            iso: None,
+            aperture: None,
+            shutter_speed: None,
+            focal_length: None,
+            gps_lat: None,
+            gps_lon: None,
+            color_space: Some("RGB".to_string()),
+            bit_depth: Some(8),
+            has_alpha: false,
+            thumb_key: tkey.clone(),
+        };
+        db.upsert_media_batch(&[make_rec(&img_a, "alpha.png"), make_rec(&img_b_dup, "alpha_copy.png")])
+            .expect("upsert");
+
+        let all = db.query_items(&LibraryQuery::default()).expect("query");
+        assert_eq!(all.total, 2);
+
+        db.set_favorite(all.items[0].id, true).expect("favorite");
+        let album = db.create_album("Selects").expect("album");
+        db.add_items_to_album(album.id, &[all.items[0].id]).expect("add to album");
+
+        // 4. Non-destructive recipe persistence & real JPEG export
+        let recipe = EditRecipe {
+            contrast: 15.0,
+            saturation: 20.0,
+            crop_w: 0.75,
+            ..Default::default()
+        };
+        let recipe_json = serde_json::to_string(&recipe).unwrap();
+        db.save_edit_recipe_json(all.items[0].id, &recipe_json).expect("save recipe");
+        assert!(db.load_edit_recipe_json(all.items[0].id).expect("load recipe").is_some());
+
+        export_edited_image(&img_a, &exported, None, &recipe, "jpeg", 90).expect("export");
+        assert!(exported.exists());
+        assert_eq!(detect_format(&exported).unwrap().descriptor.id, FormatId::Jpeg);
+
+        // 5. Exact duplicate detection via SHA-256
+        let dupes = find_exact_duplicates(&all.items);
+        assert_eq!(dupes.len(), 1);
+        assert_eq!(dupes[0].items.len(), 2);
+
+        let _ = fs::remove_dir_all(&root);
+    }
+}
