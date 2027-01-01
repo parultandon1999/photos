@@ -1,5 +1,5 @@
 use crate::filesystem::validate_existing_file;
-use crate::image_engine::bg_remove::{check_optional_onnx_model, encode_rgba_png, remove_background, BgRemoveOptions};
+use crate::image_engine::bg_remove::{check_optional_onnx_model, encode_rgba_png, try_remove_background, BgRemoveOptions};
 use crate::image_engine::inpaint::{blur_brush_strokes, inpaint_brush_strokes, BrushStroke};
 use crate::image_engine::pro_editor::{analyze_auto_enhance, decode_for_editing, AutoEnhanceSuggestion};
 use tauri::ipc::Response;
@@ -30,7 +30,7 @@ pub async fn apply_background_remove(
         let validated = validate_existing_file(&path)?;
         let img = decode_for_editing(&validated, orientation, Some(2048))
             .map_err(|e| e.to_string())?;
-        let cutout = remove_background(&img, &options);
+        let cutout = try_remove_background(&img, &options)?;
         encode_rgba_png(&cutout).map_err(|e| e.to_string())
     })
     .await

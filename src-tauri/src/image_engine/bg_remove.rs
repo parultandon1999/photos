@@ -1,12 +1,12 @@
 use crate::image_engine::decoder::DecodeError;
 use image::{DynamicImage, Rgba, RgbaImage};
 use serde::{Deserialize, Serialize};
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BgRemoveOptions {
-    /// Foreground/background color distance threshold (5..100).
+    /// Sensitivity (5..100). Lower = stricter background match; higher = removes broader gradients.
     pub tolerance: f32,
     /// Soft alpha edge feather radius in pixels (0..12).
     pub feather: u32,
@@ -19,84 +19,86 @@ pub struct BgRemoveOptions {
 impl Default for BgRemoveOptions {
     fn default() -> Self {
         Self {
-            tolerance: 34.0,
-            feather: 3,
+            tolerance: 26.0,
+            feather: 2,
             background_mode: "transparent".to_string(),
             blur_radius: 10.0,
         }
     }
 }
 
-/// Pure-Rust offline edge-aware background remover.
-/// 1. Samples the image border perimeter to learn dominant background color clusters.
-/// 2. Flood-fills inward from all border pixels whose perceptual RGB distance falls inside tolerance.
-/// 3. Smooths/feathers the alpha matte edge so hair/contours transition cleanly without jagged halos.
-/// 4. Optionally replaces the removed background with solid color or portrait-bokeh blur.
+/// Safe edge-aware offline background remover.
+/// - Samples top/left/right border pixels (avoiding the bottom edge where subjects usually stand).
+/// - Picks only the dominant background color mode (plus a 2nd mode only if >= 28% of border pixels).
+/// - Uses BOTH global distance to the dominant background AND a local step edge barrier so the
+///   flood-fill stops cleanly at subject contours instead of leaking across the entire photo.
+/// - Includes a center-subject safety guard so an overly high tolerance never wipes out the photo.
 pub fn remove_background(img: &DynamicImage, opts: &BgRemoveOptions) -> DynamicImage {
+    try_remove_background(img, opts).unwrap_or_else(|_| img.clone())
+}
+
+pub fn try_remove_background(img: &DynamicImage, opts: &BgRemoveOptions) -> Result<DynamicImage, String> {
     let rgba = img.to_rgba8();
     let (w, h) = rgba.dimensions();
-    if w < 4 || h < 4 {
-        return img.clone();
+    if w < 8 || h < 8 {
+        return Ok(img.clone());
     }
 
-    let bg_samples = collect_border_samples(&rgba);
-    if bg_samples.is_empty() {
-        return img.clone();
+    let bg_modes = dominant_border_colors(&rgba);
+    if bg_modes.is_empty() {
+        return Err("Could not detect a clear background along the image edges.".to_string());
     }
-    let clusters = build_bg_clusters(&bg_samples, 4);
 
-    // Map tolerance 5..100 -> perceptual RGB distance threshold ~18..145
-    let tol_dist = 14.0 + opts.tolerance.clamp(5.0, 100.0) * 1.35;
-    let tol_sq = tol_dist * tol_dist;
+    // Conservative perceptual distance mapping (default tol=26 -> dist ~20, max tol=100 -> ~62)
+    let tol = opts.tolerance.clamp(5.0, 100.0);
+    let global_dist = 7.0 + tol * 0.52;
+    let global_sq = global_dist * global_dist;
+    // Local step barrier stops fill from bleeding across crisp edges into the subject
+    let edge_step_dist = 6.0 + tol * 0.34;
+    let edge_step_sq = edge_step_dist * edge_step_dist;
 
     let total = (w as usize) * (h as usize);
     let mut is_bg = vec![false; total];
     let mut queue: VecDeque<(u32, u32)> = VecDeque::with_capacity((w + h) as usize * 2);
 
-    let pixel_matches_bg = |x: u32, y: u32| -> bool {
-        let p = rgba.get_pixel(x, y).0;
+    let matches_bg_color = |p: [u8; 4]| -> bool {
         let r = p[0] as f32;
         let g = p[1] as f32;
         let b = p[2] as f32;
-        clusters.iter().any(|c| color_dist_sq(r, g, b, c[0], c[1], c[2]) <= tol_sq)
+        bg_modes.iter().any(|c| color_dist_sq(r, g, b, c[0], c[1], c[2]) <= global_sq)
     };
 
-    // Seed flood-fill from all 4 image edges
+    // Seed from top, left, and right borders (skip bottom edge to avoid erasing grounded subjects)
     for x in 0..w {
-        if pixel_matches_bg(x, 0) {
-            let idx = x as usize;
-            is_bg[idx] = true;
+        let p = rgba.get_pixel(x, 0).0;
+        if matches_bg_color(p) {
+            is_bg[x as usize] = true;
             queue.push_back((x, 0));
         }
-        let by = h - 1;
-        if pixel_matches_bg(x, by) {
-            let idx = (by * w + x) as usize;
-            if !is_bg[idx] {
-                is_bg[idx] = true;
-                queue.push_back((x, by));
-            }
-        }
     }
-    for y in 1..(h - 1) {
-        if pixel_matches_bg(0, y) {
-            let idx = (y * w) as usize;
-            if !is_bg[idx] {
-                is_bg[idx] = true;
-                queue.push_back((0, y));
-            }
+    for y in 1..((h as f32 * 0.92) as u32).max(1) {
+        let lp = rgba.get_pixel(0, y).0;
+        let lidx = (y * w) as usize;
+        if !is_bg[lidx] && matches_bg_color(lp) {
+            is_bg[lidx] = true;
+            queue.push_back((0, y));
         }
         let rx = w - 1;
-        if pixel_matches_bg(rx, y) {
-            let idx = (y * w + rx) as usize;
-            if !is_bg[idx] {
-                is_bg[idx] = true;
-                queue.push_back((rx, y));
-            }
+        let rp = rgba.get_pixel(rx, y).0;
+        let ridx = (y * w + rx) as usize;
+        if !is_bg[ridx] && matches_bg_color(rp) {
+            is_bg[ridx] = true;
+            queue.push_back((rx, y));
         }
     }
 
-    // BFS connected-component fill
+    if queue.is_empty() {
+        return Err("No uniform background matched along the borders. Try increasing Tolerance slightly.".to_string());
+    }
+
+    // Edge-barrier BFS flood-fill
     while let Some((x, y)) = queue.pop_front() {
+        let curr = rgba.get_pixel(x, y).0;
         let neighbors = [
             (x.wrapping_sub(1), y, x > 0),
             (x + 1, y, x + 1 < w),
@@ -111,14 +113,55 @@ pub fn remove_background(img: &DynamicImage, opts: &BgRemoveOptions) -> DynamicI
             if is_bg[nidx] {
                 continue;
             }
-            if pixel_matches_bg(nx, ny) {
+            let next = rgba.get_pixel(nx, ny).0;
+            // Must both match the dominant background color AND not cross a sharp local edge
+            let local_sq = color_dist_sq(
+                curr[0] as f32,
+                curr[1] as f32,
+                curr[2] as f32,
+                next[0] as f32,
+                next[1] as f32,
+                next[2] as f32,
+            );
+            if local_sq <= edge_step_sq && matches_bg_color(next) {
                 is_bg[nidx] = true;
                 queue.push_back((nx, ny));
             }
         }
     }
 
-    // Convert binary mask -> float alpha matte (1 = foreground, 0 = background)
+    // Safety guard: refuse to wipe out the entire photo or the central subject area
+    let removed_count = is_bg.iter().filter(|&&b| b).count();
+    let removed_ratio = removed_count as f32 / total as f32;
+
+    let cx0 = (w as f32 * 0.30) as u32;
+    let cx1 = (w as f32 * 0.70) as u32;
+    let cy0 = (h as f32 * 0.30) as u32;
+    let cy1 = (h as f32 * 0.70) as u32;
+    let mut center_total = 0usize;
+    let mut center_removed = 0usize;
+    for y in cy0..cy1 {
+        for x in cx0..cx1 {
+            center_total += 1;
+            if is_bg[(y * w + x) as usize] {
+                center_removed += 1;
+            }
+        }
+    }
+    let center_ratio = if center_total > 0 {
+        center_removed as f32 / center_total as f32
+    } else {
+        0.0
+    };
+
+    if removed_ratio > 0.88 || center_ratio > 0.82 {
+        return Err(
+            "Background remover detected too much of the subject as background (busy scene or high tolerance). Lower Tolerance and try again."
+                .to_string(),
+        );
+    }
+
+    // Build soft alpha matte (1 = foreground, 0 = background)
     let mut matte = vec![1.0_f32; total];
     for (i, &bg) in is_bg.iter().enumerate() {
         if bg {
@@ -126,8 +169,7 @@ pub fn remove_background(img: &DynamicImage, opts: &BgRemoveOptions) -> DynamicI
         }
     }
 
-    // Feather edge matte for clean anti-aliased cutout
-    let feather = opts.feather.min(12) as usize;
+    let feather = opts.feather.min(10) as usize;
     if feather > 0 {
         matte = box_blur_alpha(&matte, w as usize, h as usize, feather);
     }
@@ -176,13 +218,12 @@ pub fn remove_background(img: &DynamicImage, opts: &BgRemoveOptions) -> DynamicI
                     ]),
                 );
             } else {
-                // Transparent cutout PNG
                 out.put_pixel(x, y, Rgba([fg[0], fg[1], fg[2], (a * 255.0).round() as u8]));
             }
         }
     }
 
-    DynamicImage::ImageRgba8(out)
+    Ok(DynamicImage::ImageRgba8(out))
 }
 
 pub fn check_optional_onnx_model(app_data_dir: &std::path::Path) -> bool {
@@ -190,71 +231,58 @@ pub fn check_optional_onnx_model(app_data_dir: &std::path::Path) -> bool {
     models_dir.join("rmbg-1.4.onnx").exists() || models_dir.join("u2net.onnx").exists()
 }
 
-fn collect_border_samples(img: &RgbaImage) -> Vec<[f32; 3]> {
+/// Quantize border pixels into coarse RGB buckets (size 16) and select only the dominant mode
+/// (plus a second mode only when it covers >= 28% of border samples).
+fn dominant_border_colors(img: &RgbaImage) -> Vec<[f32; 3]> {
     let (w, h) = img.dimensions();
-    let step_x = (w / 48).max(1);
-    let step_y = (h / 48).max(1);
-    let mut samples = Vec::with_capacity(220);
+    let step_x = (w / 64).max(1);
+    let step_y = (h / 64).max(1);
+
+    let mut buckets: HashMap<(u8, u8, u8), (u64, f64, f64, f64)> = HashMap::new();
+    let mut total = 0u64;
+
+    let mut push = |p: [u8; 4]| {
+        let key = (p[0] / 16, p[1] / 16, p[2] / 16);
+        let entry = buckets.entry(key).or_insert((0, 0.0, 0.0, 0.0));
+        entry.0 += 1;
+        entry.1 += p[0] as f64;
+        entry.2 += p[1] as f64;
+        entry.3 += p[2] as f64;
+        total += 1;
+    };
 
     for x in (0..w).step_by(step_x as usize) {
-        let top = img.get_pixel(x, 0).0;
-        let bot = img.get_pixel(x, h - 1).0;
-        samples.push([top[0] as f32, top[1] as f32, top[2] as f32]);
-        samples.push([bot[0] as f32, bot[1] as f32, bot[2] as f32]);
+        push(img.get_pixel(x, 0).0);
     }
-    for y in (0..h).step_by(step_y as usize) {
-        let left = img.get_pixel(0, y).0;
-        let right = img.get_pixel(w - 1, y).0;
-        samples.push([left[0] as f32, left[1] as f32, left[2] as f32]);
-        samples.push([right[0] as f32, right[1] as f32, right[2] as f32]);
+    let side_limit = ((h as f32 * 0.85) as u32).max(1);
+    for y in (1..side_limit).step_by(step_y as usize) {
+        push(img.get_pixel(0, y).0);
+        push(img.get_pixel(w - 1, y).0);
     }
-    samples
-}
 
-fn build_bg_clusters(samples: &[[f32; 3]], k: usize) -> Vec<[f32; 3]> {
-    let n = samples.len();
-    if n == 0 {
-        return vec![[255.0, 255.0, 255.0]];
+    if total == 0 {
+        return Vec::new();
     }
-    let k = k.min(n).max(1);
-    let mut centroids: Vec<[f32; 3]> = (0..k).map(|i| samples[(i * n) / k]).collect();
-    let mut assigns = vec![0usize; n];
 
-    for _ in 0..8 {
-        for (i, s) in samples.iter().enumerate() {
-            let mut best = 0;
-            let mut best_d = f32::MAX;
-            for (ci, c) in centroids.iter().enumerate() {
-                let d = color_dist_sq(s[0], s[1], s[2], c[0], c[1], c[2]);
-                if d < best_d {
-                    best_d = d;
-                    best = ci;
-                }
-            }
-            assigns[i] = best;
-        }
-        let mut sums = vec![[0.0_f32; 3]; k];
-        let mut counts = vec![0usize; k];
-        for (i, s) in samples.iter().enumerate() {
-            let ci = assigns[i];
-            sums[ci][0] += s[0];
-            sums[ci][1] += s[1];
-            sums[ci][2] += s[2];
-            counts[ci] += 1;
-        }
-        for ci in 0..k {
-            if counts[ci] > 0 {
-                let c = counts[ci] as f32;
-                centroids[ci] = [sums[ci][0] / c, sums[ci][1] / c, sums[ci][2] / c];
-            }
-        }
+    let mut ranked: Vec<(u64, [f32; 3])> = buckets
+        .into_values()
+        .map(|(cnt, sr, sg, sb)| {
+            let c = cnt as f64;
+            (cnt, [(sr / c) as f32, (sg / c) as f32, (sb / c) as f32])
+        })
+        .collect();
+    ranked.sort_by(|a, b| b.0.cmp(&a.0));
+
+    let mut modes = vec![ranked[0].1];
+    // Include 2nd color mode only if it is clearly another major background tone
+    if ranked.len() > 1 && (ranked[1].0 as f64 / total as f64) >= 0.28 {
+        modes.push(ranked[1].1);
     }
-    centroids
+    modes
 }
 
 #[inline]
 fn color_dist_sq(r1: f32, g1: f32, b1: f32, r2: f32, g2: f32, b2: f32) -> f32 {
-    // Weighted perceptual RGB distance (fast approximation to CIE76)
     let dr = r1 - r2;
     let dg = g1 - g2;
     let db = b1 - b2;
@@ -271,7 +299,6 @@ fn box_blur_alpha(src: &[f32], w: usize, h: usize, radius: usize) -> Vec<f32> {
     let mut dst = vec![0.0_f32; w * h];
     let r = radius as isize;
 
-    // Horizontal pass
     for y in 0..h {
         let row = y * w;
         for x in 0..w {
@@ -287,7 +314,6 @@ fn box_blur_alpha(src: &[f32], w: usize, h: usize, radius: usize) -> Vec<f32> {
             temp[row + x] = sum / cnt;
         }
     }
-    // Vertical pass
     for y in 0..h {
         for x in 0..w {
             let mut sum = 0.0_f32;
@@ -317,13 +343,22 @@ mod tests {
     fn removes_solid_background_and_preserves_subject() {
         let img = RgbaImage::from_fn(80, 80, |x, y| {
             if x >= 25 && x < 55 && y >= 25 && y < 55 {
-                Rgba([220, 40, 40, 255]) // red subject
+                Rgba([220, 40, 40, 255])
             } else {
-                Rgba([240, 240, 240, 255]) // light background
+                Rgba([240, 240, 240, 255])
             }
         });
-        let out = remove_background(&DynamicImage::ImageRgba8(img), &BgRemoveOptions::default()).to_rgba8();
+        let out = try_remove_background(&DynamicImage::ImageRgba8(img), &BgRemoveOptions::default())
+            .expect("should succeed")
+            .to_rgba8();
         assert_eq!(out.get_pixel(2, 2).0[3], 0, "corner bg should be transparent");
         assert!(out.get_pixel(40, 40).0[3] > 240, "center subject should remain opaque");
+    }
+
+    #[test]
+    fn refuses_to_wipe_entire_uniform_image() {
+        let img = RgbaImage::from_pixel(64, 64, Rgba([240, 240, 240, 255]));
+        let res = try_remove_background(&DynamicImage::ImageRgba8(img), &BgRemoveOptions::default());
+        assert!(res.is_err(), "safety guard must prevent wiping entire image");
     }
 }

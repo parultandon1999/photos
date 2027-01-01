@@ -1,6 +1,6 @@
 /* Signature Modern Visual Identity — Launch Splash, Upgraded Tooltips, Curved Workspace & Gallery Polish */
 
-/* Launch Splash Overlay */
+/* Launch Splash Overlay — spinner only */
 .launch-splash {
   position: fixed;
   inset: 0;
@@ -8,10 +8,9 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background:
-    radial-gradient(circle at 50% 42%, var(--bg-surface) 0%, var(--bg-canvas) 62%, var(--bg-rail) 100%);
+  background: var(--bg-canvas);
   opacity: 1;
-  transition: opacity 280ms var(--ease-out), visibility 280ms var(--ease-out);
+  transition: opacity 220ms var(--ease-out), visibility 220ms var(--ease-out);
 }
 
 .launch-splash--hidden {
@@ -20,42 +19,10 @@
   pointer-events: none;
 }
 
-.launch-splash-inner {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 14px;
-}
-
-.launch-mark {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 58px;
-  height: 58px;
-  border-radius: 16px;
-  background: var(--bg-elevated);
-  border: 1px solid var(--border-subtle);
-  color: var(--text-primary);
-  box-shadow: 0 10px 28px rgba(23, 23, 21, 0.06), 0 1px 2px rgba(23, 23, 21, 0.04);
-}
-
-:root[data-theme="dark"] .launch-mark {
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), 0 1px 0 rgba(255, 255, 255, 0.05) inset;
-}
-
-.launch-title {
-  font-size: 16px;
-  font-weight: var(--weight-semibold);
-  letter-spacing: -0.02em;
-  color: var(--text-primary);
-}
-
 .launch-spinner {
-  width: 24px;
-  height: 24px;
-  margin-top: 4px;
-  animation: launch-rotate 1.15s linear infinite;
+  width: 26px;
+  height: 26px;
+  animation: launch-rotate 0.9s linear infinite;
 }
 
 .launch-spinner-track {
@@ -167,39 +134,18 @@
   box-shadow: -2px -2px 24px rgba(0, 0, 0, 0.28);
 }
 
-/* Refined Sidebar active pill with delicate left accent indicator */
-.nav-item::before {
-  content: "";
-  position: absolute;
-  left: -10px;
-  top: 50%;
-  width: 3px;
-  height: 0;
-  border-radius: var(--radius-pill);
-  background: var(--text-primary);
-  transform: translateY(-50%);
-  opacity: 0;
-  transition: height 180ms var(--ease-out), opacity 180ms var(--ease-out);
-}
-
+/* Clean soft pill active state on Sidebar (no dark highlight bars) */
 .nav-item--active {
-  background: var(--bg-elevated);
-  color: var(--text-primary);
-  box-shadow: 0 1px 3px rgba(23, 23, 21, 0.07), 0 0 0 1px var(--border-subtle);
-}
-
-:root[data-theme="dark"] .nav-item--active {
   background: var(--bg-active);
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35), 0 0 0 1px var(--border-default);
+  color: var(--text-primary);
 }
 
-.nav-item--active::before {
-  height: 16px;
-  opacity: 1;
+.nav-item--active:hover {
+  background: var(--bg-active);
 }
 
 .nav-item--active svg {
-  stroke-width: 1.75;
+  stroke-width: 1.7;
 }
 
 /* Subtle architectural polish on gallery tiles & cards */

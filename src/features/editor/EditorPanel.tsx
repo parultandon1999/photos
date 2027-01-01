@@ -198,8 +198,8 @@ export function EditorPanel({
   const [activePreset, setActivePreset] = useState<string>("Original");
 
   const [bgOpts, setBgOpts] = useState<BgRemoveOptions>({
-    tolerance: 34,
-    feather: 3,
+    tolerance: 26,
+    feather: 2,
     backgroundMode: "transparent",
     blurRadius: 10,
   });
@@ -433,7 +433,7 @@ export function EditorPanel({
               Background Remover (Offline)
             </div>
             <p className="studio-note">
-              Edge-aware color segmentation &amp; soft alpha feathering runs locally in Rust. Export PNG to keep transparency.
+              Best for plain, studio, or sky backgrounds (stops at sharp edges and protects the center subject). Busy/cluttered scenes need a neural ONNX model.
             </p>
             <div className="editor-slider-row">
               <div className="editor-slider-label-row">
