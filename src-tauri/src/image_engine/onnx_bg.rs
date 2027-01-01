@@ -10,6 +10,8 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 use tauri::{AppHandle, Emitter};
+use ureq::tls::{RootCerts, TlsConfig, TlsProvider};
+use ureq::Agent;
 
 pub const RMBG_QUANTIZED_URL: &str =
     "https://huggingface.co/briaai/RMBG-1.4/resolve/main/onnx/model_quantized.onnx";
@@ -122,7 +124,9 @@ pub fn download_rmbg_model(app: &AppHandle, app_data_dir: &Path, full_precision:
     let dest = dir.join(filename);
     let tmp = dir.join(format!("{filename}.part"));
 
-    let response = ureq::get(url)
+    let agent = build_http_agent();
+    let response = agent
+        .get(url)
         .call()
         .map_err(|e| format!("Failed to connect to HuggingFace model host: {e}"))?;
 
@@ -188,6 +192,14 @@ pub fn download_rmbg_model(app: &AppHandle, app_data_dir: &Path, full_precision:
     })?;
 
     Ok(get_model_status(app_data_dir))
+}
+
+fn build_http_agent() -> Agent {
+    let tls = TlsConfig::builder()
+        .provider(TlsProvider::NativeTls)
+        .root_certs(RootCerts::PlatformVerifier)
+        .build();
+    Agent::config_builder().tls_config(tls).build().into()
 }
 
 fn get_or_init_env() -> Result<&'static Environment, String> {
@@ -376,5 +388,16 @@ mod tests {
         assert!(!get_model_status(&dir).installed);
 
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    #[ignore = "live network check against HuggingFace"]
+    fn live_https_head_to_huggingface_works() {
+        let agent = build_http_agent();
+        let resp = agent
+            .head(RMBG_QUANTIZED_URL)
+            .call()
+            .expect("HTTPS HEAD with NativeTls should succeed");
+        assert!(resp.status().is_success());
     }
 }

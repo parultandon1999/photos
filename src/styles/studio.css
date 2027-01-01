@@ -255,6 +255,17 @@
   transition: width 140ms linear;
 }
 
+.studio-model-error {
+  font-size: 11px;
+  line-height: var(--leading-normal);
+  color: #dc2626;
+  background: rgba(220, 38, 38, 0.08);
+  border: 1px solid rgba(220, 38, 38, 0.22);
+  border-radius: var(--radius-sm);
+  padding: 6px 8px;
+  word-break: break-word;
+}
+
 /* Command Palette (Ctrl+K) */
 .cmd-backdrop {
   position: fixed;

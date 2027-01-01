@@ -216,6 +216,7 @@ export function EditorPanel({
   const [modelStatus, setModelStatus] = useState<BgModelStatus | null>(null);
   const [modelDownloading, setModelDownloading] = useState(false);
   const [modelProgress, setModelProgress] = useState<BgModelDownloadProgress | null>(null);
+  const [modelError, setModelError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -253,6 +254,7 @@ export function EditorPanel({
   };
 
   const handleDownloadModel = async (fullPrecision: boolean) => {
+    setModelError(null);
     setModelDownloading(true);
     setModelProgress({ downloaded: 0, total: fullPrecision ? 176_153_355 : 44_403_226, percent: 0 });
     try {
@@ -264,7 +266,9 @@ export function EditorPanel({
           : "Downloaded RMBG-1.4 AI model (ready offline)"
       );
     } catch (err) {
-      onToast(err instanceof Error ? err.message : String(err));
+      const msg = err instanceof Error ? err.message : String(err);
+      setModelError(msg);
+      onToast(msg);
     } finally {
       setModelDownloading(false);
       setModelProgress(null);
@@ -272,6 +276,7 @@ export function EditorPanel({
   };
 
   const handleImportModel = async () => {
+    setModelError(null);
     try {
       const sourcePath = await pickOnnxModelFile();
       if (!sourcePath) return;
@@ -279,17 +284,22 @@ export function EditorPanel({
       setModelStatus(next);
       onToast("Imported local ONNX model (ready offline)");
     } catch (err) {
-      onToast(err instanceof Error ? err.message : String(err));
+      const msg = err instanceof Error ? err.message : String(err);
+      setModelError(msg);
+      onToast(msg);
     }
   };
 
   const handleDeleteModel = async () => {
+    setModelError(null);
     try {
       const next = await deleteBgModel();
       setModelStatus(next);
       onToast("Removed AI background model");
     } catch (err) {
-      onToast(err instanceof Error ? err.message : String(err));
+      const msg = err instanceof Error ? err.message : String(err);
+      setModelError(msg);
+      onToast(msg);
     }
   };
 
@@ -599,6 +609,11 @@ export function EditorPanel({
                     </button>
                   </div>
                 </>
+              )}
+              {modelError && (
+                <div className="studio-model-error" role="alert">
+                  {modelError}
+                </div>
               )}
             </div>
 
