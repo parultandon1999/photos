@@ -36,6 +36,11 @@
   "bundle": {
     "active": true,
     "targets": ["nsis"],
+    "publisher": "Photos",
+    "copyright": "Photos 64-bit · v0.1.0",
+    "category": "Photography",
+    "shortDescription": "Minimal, fast 64-bit photo viewer and offline editing studio",
+    "longDescription": "Photos is a fast, minimal 64-bit desktop photo viewer, library manager, and offline editing studio with HEIC, AVIF, RAW, JXL, video playback, and optional local ONNX AI background removal.",
     "resources": {
       "target/release/DirectML.dll": "DirectML.dll"
     },
@@ -193,8 +198,15 @@
     ],
     "windows": {
       "nsis": {
-        "installMode": "currentUser",
+        "installMode": "both",
+        "compression": "lzma",
         "displayLanguageSelector": false,
+        "installerIcon": "icons/icon.ico",
+        "uninstallerIcon": "icons/icon.ico",
+        "sidebarImage": "nsis/sidebar.bmp",
+        "headerImage": "nsis/header.bmp",
+        "uninstallerHeaderImage": "nsis/header.bmp",
+        "startMenuFolder": "Photos",
         "installerHooks": "nsis/hooks.nsh"
       }
     }
