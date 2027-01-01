@@ -276,6 +276,41 @@ impl Database {
             .map_err(|err| format!("Failed to delete media row: {err}"))?;
         Ok(())
     }
+
+    pub fn load_edit_recipe_json(&self, item_id: i64) -> Result<Option<String>, String> {
+        let conn = self.conn.lock().map_err(|_| "Database lock poisoned".to_string())?;
+        conn.query_row(
+            "SELECT recipe_json FROM edit_recipes WHERE media_item_id = ?1",
+            params![item_id],
+            |row| row.get(0),
+        )
+        .optional()
+        .map_err(|err| format!("Failed to load edit recipe: {err}"))
+    }
+
+    pub fn save_edit_recipe_json(&self, item_id: i64, json: &str) -> Result<(), String> {
+        let conn = self.conn.lock().map_err(|_| "Database lock poisoned".to_string())?;
+        conn.execute(
+            "INSERT INTO edit_recipes (media_item_id, recipe_json, updated_at)
+             VALUES (?1, ?2, ?3)
+             ON CONFLICT(media_item_id) DO UPDATE SET
+                recipe_json = excluded.recipe_json,
+                updated_at = excluded.updated_at",
+            params![item_id, json, Utc::now().to_rfc3339()],
+        )
+        .map_err(|err| format!("Failed to save edit recipe: {err}"))?;
+        Ok(())
+    }
+
+    pub fn delete_edit_recipe(&self, item_id: i64) -> Result<(), String> {
+        let conn = self.conn.lock().map_err(|_| "Database lock poisoned".to_string())?;
+        conn.execute(
+            "DELETE FROM edit_recipes WHERE media_item_id = ?1",
+            params![item_id],
+        )
+        .map_err(|err| format!("Failed to delete edit recipe: {err}"))?;
+        Ok(())
+    }
 }
 
 #[cfg(test)]

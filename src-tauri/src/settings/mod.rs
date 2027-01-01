@@ -1,4 +1,5 @@
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use tauri::Manager;
@@ -53,6 +54,27 @@ pub struct AppSettings {
     pub default_sort_field: SortField,
     pub default_sort_direction: SortDirection,
     pub reduced_motion: bool,
+    pub slideshow_interval_sec: u32,
+    pub shortcuts: HashMap<String, String>,
+}
+
+pub fn default_shortcuts() -> HashMap<String, String> {
+    let mut map = HashMap::new();
+    map.insert("prevImage".to_string(), "ArrowLeft".to_string());
+    map.insert("nextImage".to_string(), "ArrowRight".to_string());
+    map.insert("zoomIn".to_string(), "=".to_string());
+    map.insert("zoomOut".to_string(), "-".to_string());
+    map.insert("fitWindow".to_string(), "0".to_string());
+    map.insert("actualSize".to_string(), "1".to_string());
+    map.insert("rotateRight".to_string(), "r".to_string());
+    map.insert("flipHorizontal".to_string(), "h".to_string());
+    map.insert("flipVertical".to_string(), "v".to_string());
+    map.insert("fullscreen".to_string(), "f".to_string());
+    map.insert("toggleInfo".to_string(), "i".to_string());
+    map.insert("toggleFavorite".to_string(), "l".to_string());
+    map.insert("toggleEditor".to_string(), "e".to_string());
+    map.insert("toggleSlideshow".to_string(), " ".to_string());
+    map
 }
 
 impl Default for AppSettings {
@@ -65,6 +87,8 @@ impl Default for AppSettings {
             default_sort_field: SortField::Date,
             default_sort_direction: SortDirection::Desc,
             reduced_motion: false,
+            slideshow_interval_sec: 4,
+            shortcuts: default_shortcuts(),
         }
     }
 }
@@ -73,6 +97,10 @@ impl AppSettings {
     /// Ensure persisted values always stay within valid bounds.
     pub fn sanitized(mut self) -> Self {
         self.thumbnail_size = self.thumbnail_size.clamp(120, 360);
+        self.slideshow_interval_sec = self.slideshow_interval_sec.clamp(1, 30);
+        for (k, v) in default_shortcuts() {
+            self.shortcuts.entry(k).or_insert(v);
+        }
         self
     }
 }
@@ -150,6 +178,7 @@ mod tests {
             default_sort_field: SortField::Name,
             default_sort_direction: SortDirection::Asc,
             reduced_motion: true,
+            ..AppSettings::default()
         };
 
         let saved = save_to_path(&path, &input).expect("save should succeed");

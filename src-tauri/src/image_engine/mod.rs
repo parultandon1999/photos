@@ -1,6 +1,7 @@
 //! Phase 2 — Modular image format detection, decoder registry, and rendering pipeline.
 
 pub mod decoder;
+pub mod editor;
 pub mod formats;
 
 use decoder::{

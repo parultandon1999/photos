@@ -1,3 +1,4 @@
+pub mod advanced_commands;
 pub mod image_commands;
 pub mod library_commands;
 pub mod org_commands;
@@ -25,7 +26,7 @@ pub fn get_app_info(app: tauri::AppHandle) -> Result<AppInfo, String> {
     Ok(AppInfo {
         name: "Photos".to_string(),
         version: app.package_info().version.to_string(),
-        phase: "Phase 4 — Organization".to_string(),
+        phase: "Phase 5 — Advanced Features".to_string(),
         platform: std::env::consts::OS.to_string(),
         arch: std::env::consts::ARCH.to_string(),
         config_path,

@@ -1,5 +1,7 @@
-import { FolderIcon, PlusIcon, RefreshIcon, TrashIcon } from "@/components/Icons";
+import { useState } from "react";
+import { DuplicateIcon, FolderIcon, PlusIcon, RefreshIcon, TrashIcon } from "@/components/Icons";
 import { Tooltip } from "@/components/Tooltip";
+import { DuplicatesModal } from "@/features/duplicates/DuplicatesModal";
 import { useAppStore } from "@/stores/appStore";
 import { formatBytes, formatShortDate } from "@/utils/formatters";
 
@@ -12,6 +14,7 @@ export function FoldersView() {
     rescanAll,
     scanProgress,
   } = useAppStore();
+  const [dupOpen, setDupOpen] = useState(false);
 
   return (
     <section aria-label="Folders">
@@ -24,17 +27,29 @@ export function FoldersView() {
         </div>
         <div className="toolbar">
           {folders.length > 0 && (
-            <Tooltip label="Rescan all folders">
-              <button
-                type="button"
-                className="icon-btn"
-                onClick={() => void rescanAll()}
-                disabled={Boolean(scanProgress)}
-                aria-label="Rescan all folders"
-              >
-                <RefreshIcon size={17} />
-              </button>
-            </Tooltip>
+            <>
+              <Tooltip label="Find duplicates">
+                <button
+                  type="button"
+                  className="icon-btn"
+                  onClick={() => setDupOpen(true)}
+                  aria-label="Find duplicates"
+                >
+                  <DuplicateIcon size={17} />
+                </button>
+              </Tooltip>
+              <Tooltip label="Rescan all folders">
+                <button
+                  type="button"
+                  className="icon-btn"
+                  onClick={() => void rescanAll()}
+                  disabled={Boolean(scanProgress)}
+                  aria-label="Rescan all folders"
+                >
+                  <RefreshIcon size={17} />
+                </button>
+              </Tooltip>
+            </>
           )}
           <Tooltip label="Add folder to library">
             <button
@@ -115,6 +130,7 @@ export function FoldersView() {
           ))}
         </div>
       )}
+      {dupOpen && <DuplicatesModal onClose={() => setDupOpen(false)} />}
     </section>
   );
 }

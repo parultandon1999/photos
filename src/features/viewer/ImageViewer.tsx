@@ -4,6 +4,7 @@ import {
   ArrowLeftIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
+  CompareIcon,
   ExitFullscreenIcon,
   FitHeightIcon,
   FitScreenIcon,
@@ -15,22 +16,36 @@ import {
   HeartFilledIcon,
   HeartIcon,
   InfoIcon,
+  PauseIcon,
+  PlayIcon,
   RotateLeftIcon,
   RotateRightIcon,
+  SlidersIcon,
   WarningIcon,
   ZoomInIcon,
   ZoomOutIcon,
 } from "@/components/Icons";
 import { Tooltip } from "@/components/Tooltip";
+import { CompareOverlay } from "@/features/comparison/CompareOverlay";
+import { EditorPanel, computeRecipeCssFilter } from "@/features/editor/EditorPanel";
 import { MetadataPanel } from "@/features/metadata/MetadataPanel";
 import {
   decodeImageToBlobUrl,
   getImageHistogram,
   inspectImage,
   isTauriEnvironment,
+  loadEditRecipe,
+  resetEditRecipe,
+  saveEditRecipe,
 } from "@/services/tauriClient";
 import { useAppStore } from "@/stores/appStore";
-import { HistogramData, ImageInspection } from "@/types";
+import {
+  DEFAULT_EDIT_RECIPE,
+  DEFAULT_SHORTCUTS,
+  EditRecipe,
+  HistogramData,
+  ImageInspection,
+} from "@/types";
 import { cn } from "@/utils/cn";
 
 type FitMode = "fit" | "width" | "height" | "actual" | "free";
@@ -43,6 +58,13 @@ function fileNameFromPath(path: string): string {
   return parts[parts.length - 1] || path;
 }
 
+function matchesShortcut(event: KeyboardEvent, binding: string | undefined): boolean {
+  if (!binding) return false;
+  if (binding === " ") return event.key === " ";
+  if (binding.startsWith("Arrow")) return event.key === binding;
+  return event.key.toLowerCase() === binding.toLowerCase();
+}
+
 export function ImageViewer() {
   const {
     viewerPath,
@@ -52,9 +74,12 @@ export function ImageViewer() {
     libraryItems,
     toggleFavorite,
     revealItemInExplorer,
+    settings,
+    showToast,
   } = useAppStore();
 
   const libraryItem = viewerPath ? libraryItems.find((i) => i.path === viewerPath) ?? null : null;
+  const shortcuts = settings.shortcuts ?? DEFAULT_SHORTCUTS;
 
   const stageRef = useRef<HTMLDivElement | null>(null);
   const imgRef = useRef<HTMLImageElement | null>(null);
@@ -66,6 +91,10 @@ export function ImageViewer() {
   const [naturalSize, setNaturalSize] = useState<{ w: number; h: number } | null>(null);
 
   const [showInfo, setShowInfo] = useState(false);
+  const [showEditor, setShowEditor] = useState(false);
+  const [compareOpen, setCompareOpen] = useState(false);
+  const [slideshowActive, setSlideshowActive] = useState(false);
+
   const [histogram, setHistogram] = useState<HistogramData | null>(null);
   const [histogramLoading, setHistogramLoading] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -80,11 +109,15 @@ export function ImageViewer() {
   const panStartRef = useRef<{ x: number; y: number; px: number; py: number } | null>(null);
   const activeBlobRef = useRef<string | null>(null);
 
+  // Non-destructive editor recipe + Undo/Redo stacks
+  const [recipe, setRecipe] = useState<EditRecipe>(DEFAULT_EDIT_RECIPE);
+  const [undoStack, setUndoStack] = useState<EditRecipe[]>([]);
+  const [redoStack, setRedoStack] = useState<EditRecipe[]>([]);
+
   const currentIndex = viewerPath ? viewerSiblings.indexOf(viewerPath) : -1;
   const hasPrev = currentIndex > 0;
   const hasNext = currentIndex >= 0 && currentIndex < viewerSiblings.length - 1;
 
-  // Cleanup blob URL helper
   const revokeActiveBlob = useCallback(() => {
     if (activeBlobRef.current) {
       URL.revokeObjectURL(activeBlobRef.current);
@@ -92,9 +125,12 @@ export function ImageViewer() {
     }
   }, []);
 
-  // Load metadata + decoded preview whenever viewerPath changes
   useEffect(() => {
-    if (!viewerPath) return;
+    if (!viewerPath) {
+      setSlideshowActive(false);
+      setCompareOpen(false);
+      return;
+    }
     let cancelled = false;
 
     setLoading(true);
@@ -107,6 +143,9 @@ export function ImageViewer() {
     setFlipY(false);
     setPan({ x: 0, y: 0 });
     setFitMode("fit");
+    setRecipe(DEFAULT_EDIT_RECIPE);
+    setUndoStack([]);
+    setRedoStack([]);
     revokeActiveBlob();
     setImageUrl(null);
 
@@ -122,11 +161,7 @@ export function ImageViewer() {
           return;
         }
 
-        const blobUrl = await decodeImageToBlobUrl(
-          viewerPath,
-          info.exif.orientation,
-          4096
-        );
+        const blobUrl = await decodeImageToBlobUrl(viewerPath, info.exif.orientation, 4096);
         if (cancelled) {
           URL.revokeObjectURL(blobUrl);
           return;
@@ -146,18 +181,60 @@ export function ImageViewer() {
     };
   }, [viewerPath, revokeActiveBlob]);
 
+  // Load persisted non-destructive edit recipe when opening a library item
   useEffect(() => {
+    if (!libraryItem) return;
+    let cancelled = false;
+    loadEditRecipe(libraryItem.id)
+      .then((saved) => {
+        if (cancelled || !saved) return;
+        setRecipe(saved);
+        setRotation(saved.rotation);
+        setFlipX(saved.flipH);
+        setFlipY(saved.flipV);
+      })
+      .catch(() => {});
     return () => {
-      revokeActiveBlob();
+      cancelled = true;
     };
+  }, [libraryItem]);
+
+  // Slideshow timer loop
+  useEffect(() => {
+    if (!slideshowActive || !viewerPath || viewerSiblings.length <= 1 || compareOpen) return;
+    const ms = Math.max(1, settings.slideshowIntervalSec || 4) * 1000;
+    const timer = window.setInterval(() => {
+      if (hasNext) {
+        navigateViewer(1);
+      } else {
+        // Loop back to beginning
+        const first = viewerSiblings[0];
+        if (first && first !== viewerPath) {
+          navigateViewer(-currentIndex as -1);
+        }
+        setSlideshowActive(false);
+      }
+    }, ms);
+    return () => window.clearInterval(timer);
+  }, [
+    slideshowActive,
+    viewerPath,
+    viewerSiblings,
+    settings.slideshowIntervalSec,
+    compareOpen,
+    hasNext,
+    navigateViewer,
+    currentIndex,
+  ]);
+
+  useEffect(() => {
+    return () => revokeActiveBlob();
   }, [revokeActiveBlob]);
 
-  // Lazy-load histogram only when inspector panel is opened
   useEffect(() => {
     if (!showInfo || !viewerPath || !inspection || inspection.decodeError || histogram) return;
     let cancelled = false;
     setHistogramLoading(true);
-
     getImageHistogram(viewerPath, inspection.exif.orientation)
       .then((data) => {
         if (!cancelled) {
@@ -168,7 +245,6 @@ export function ImageViewer() {
       .catch(() => {
         if (!cancelled) setHistogramLoading(false);
       });
-
     return () => {
       cancelled = true;
     };
@@ -200,7 +276,6 @@ export function ImageViewer() {
     [naturalSize]
   );
 
-  // Re-apply fit when image loads, window resizes, info drawer toggles, or rotation changes
   useEffect(() => {
     if (!naturalSize || fitMode === "free") return;
     const apply = () => {
@@ -208,25 +283,19 @@ export function ImageViewer() {
       setPan({ x: 0, y: 0 });
     };
     apply();
-
     const stage = stageRef.current;
     if (!stage) return;
     const observer = new ResizeObserver(apply);
     observer.observe(stage);
     return () => observer.disconnect();
-  }, [naturalSize, fitMode, rotation, showInfo, isFullscreen, computeFitScale]);
-
-  const setZoomClamped = useCallback((nextZoom: number) => {
-    const clamped = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, nextZoom));
-    setFitMode("free");
-    setZoom(clamped);
-  }, []);
+  }, [naturalSize, fitMode, rotation, showInfo, showEditor, isFullscreen, computeFitScale]);
 
   const zoomBy = useCallback(
     (factor: number) => {
-      setZoomClamped(zoom * factor);
+      setFitMode("free");
+      setZoom((prev) => Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, prev * factor)));
     },
-    [zoom, setZoomClamped]
+    []
   );
 
   const toggleFullscreen = useCallback(async () => {
@@ -236,13 +305,14 @@ export function ImageViewer() {
       try {
         await getCurrentWindow().setFullscreen(next);
       } catch {
-        // Fallback to in-window fullscreen state
+        // Fallback
       }
     }
   }, [isFullscreen]);
 
-  // Restore windowed mode when closing viewer
   const handleClose = useCallback(async () => {
+    setSlideshowActive(false);
+    setCompareOpen(false);
     if (isFullscreen && isTauriEnvironment()) {
       try {
         await getCurrentWindow().setFullscreen(false);
@@ -254,82 +324,123 @@ export function ImageViewer() {
     closeImageViewer();
   }, [isFullscreen, closeImageViewer]);
 
-  // Viewer keyboard shortcuts
+  const updateRecipe = useCallback(
+    (next: EditRecipe) => {
+      setUndoStack((prev) => [...prev.slice(-24), recipe]);
+      setRedoStack([]);
+      setRecipe(next);
+    },
+    [recipe]
+  );
+
+  const handleUndo = useCallback(() => {
+    if (undoStack.length === 0) return;
+    const previous = undoStack[undoStack.length - 1];
+    setUndoStack((prev) => prev.slice(0, -1));
+    setRedoStack((prev) => [...prev, recipe]);
+    setRecipe(previous);
+    setRotation(previous.rotation);
+    setFlipX(previous.flipH);
+    setFlipY(previous.flipV);
+  }, [undoStack, recipe]);
+
+  const handleRedo = useCallback(() => {
+    if (redoStack.length === 0) return;
+    const next = redoStack[redoStack.length - 1];
+    setRedoStack((prev) => prev.slice(0, -1));
+    setUndoStack((prev) => [...prev, recipe]);
+    setRecipe(next);
+    setRotation(next.rotation);
+    setFlipX(next.flipH);
+    setFlipY(next.flipV);
+  }, [redoStack, recipe]);
+
+  const handleResetRecipe = useCallback(() => {
+    setUndoStack((prev) => [...prev.slice(-24), recipe]);
+    setRedoStack([]);
+    setRecipe(DEFAULT_EDIT_RECIPE);
+    setRotation(0);
+    setFlipX(false);
+    setFlipY(false);
+    if (libraryItem) {
+      void resetEditRecipe(libraryItem.id).catch(() => {});
+    }
+    showToast("Reset adjustments");
+  }, [recipe, libraryItem, showToast]);
+
+  const handleSaveRecipe = useCallback(() => {
+    if (!libraryItem) return;
+    const merged: EditRecipe = { ...recipe, rotation, flipH: flipX, flipV: flipY };
+    saveEditRecipe(libraryItem.id, merged)
+      .then(() => showToast("Saved non-destructive adjustments"))
+      .catch(() => showToast("Could not save adjustments"));
+  }, [libraryItem, recipe, rotation, flipX, flipY, showToast]);
+
   useEffect(() => {
-    if (!viewerPath) return;
+    if (!viewerPath || compareOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) {
         return;
       }
 
-      switch (event.key) {
-        case "Escape":
-          event.preventDefault();
-          if (isFullscreen) {
-            toggleFullscreen();
-          } else {
-            handleClose();
-          }
-          break;
-        case "ArrowLeft":
-          event.preventDefault();
-          if (hasPrev) navigateViewer(-1);
-          break;
-        case "ArrowRight":
-          event.preventDefault();
-          if (hasNext) navigateViewer(1);
-          break;
-        case "+":
-        case "=":
-          event.preventDefault();
-          zoomBy(1.25);
-          break;
-        case "-":
-          event.preventDefault();
-          zoomBy(0.8);
-          break;
-        case "0":
-          event.preventDefault();
-          setFitMode("fit");
-          setPan({ x: 0, y: 0 });
-          break;
-        case "1":
-          event.preventDefault();
-          setFitMode("actual");
-          setPan({ x: 0, y: 0 });
-          break;
-        case "r":
-        case "R":
-          event.preventDefault();
-          setRotation((prev) => prev + (event.shiftKey ? -90 : 90));
-          break;
-        case "h":
-        case "H":
-          event.preventDefault();
-          setFlipX((prev) => !prev);
-          break;
-        case "v":
-        case "V":
-          event.preventDefault();
-          setFlipY((prev) => !prev);
-          break;
-        case "f":
-        case "F":
-          event.preventDefault();
-          toggleFullscreen();
-          break;
-        case "i":
-        case "I":
-          event.preventDefault();
-          setShowInfo((prev) => !prev);
-          break;
-        case "l":
-        case "L":
-          if (libraryItem) {
-            event.preventDefault();
-            void toggleFavorite(libraryItem);
-          }
-          break;
+      if (event.key === "Escape") {
+        event.preventDefault();
+        if (slideshowActive) {
+          setSlideshowActive(false);
+        } else if (isFullscreen) {
+          void toggleFullscreen();
+        } else {
+          void handleClose();
+        }
+        return;
+      }
+
+      if (matchesShortcut(event, shortcuts.prevImage)) {
+        event.preventDefault();
+        if (hasPrev) navigateViewer(-1);
+      } else if (matchesShortcut(event, shortcuts.nextImage)) {
+        event.preventDefault();
+        if (hasNext) navigateViewer(1);
+      } else if (event.key === "+" || matchesShortcut(event, shortcuts.zoomIn)) {
+        event.preventDefault();
+        zoomBy(1.25);
+      } else if (matchesShortcut(event, shortcuts.zoomOut)) {
+        event.preventDefault();
+        zoomBy(0.8);
+      } else if (matchesShortcut(event, shortcuts.fitWindow)) {
+        event.preventDefault();
+        setFitMode("fit");
+        setPan({ x: 0, y: 0 });
+      } else if (matchesShortcut(event, shortcuts.actualSize)) {
+        event.preventDefault();
+        setFitMode("actual");
+        setPan({ x: 0, y: 0 });
+      } else if (matchesShortcut(event, shortcuts.rotateRight)) {
+        event.preventDefault();
+        setRotation((prev) => prev + (event.shiftKey ? -90 : 90));
+      } else if (matchesShortcut(event, shortcuts.flipHorizontal)) {
+        event.preventDefault();
+        setFlipX((prev) => !prev);
+      } else if (matchesShortcut(event, shortcuts.flipVertical)) {
+        event.preventDefault();
+        setFlipY((prev) => !prev);
+      } else if (matchesShortcut(event, shortcuts.fullscreen)) {
+        event.preventDefault();
+        void toggleFullscreen();
+      } else if (matchesShortcut(event, shortcuts.toggleInfo)) {
+        event.preventDefault();
+        setShowEditor(false);
+        setShowInfo((prev) => !prev);
+      } else if (matchesShortcut(event, shortcuts.toggleEditor)) {
+        event.preventDefault();
+        setShowInfo(false);
+        setShowEditor((prev) => !prev);
+      } else if (matchesShortcut(event, shortcuts.toggleFavorite) && libraryItem) {
+        event.preventDefault();
+        void toggleFavorite(libraryItem);
+      } else if (matchesShortcut(event, shortcuts.toggleSlideshow)) {
+        event.preventDefault();
+        setSlideshowActive((prev) => !prev);
       }
     };
 
@@ -337,6 +448,8 @@ export function ImageViewer() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [
     viewerPath,
+    compareOpen,
+    slideshowActive,
     isFullscreen,
     hasPrev,
     hasNext,
@@ -346,22 +459,20 @@ export function ImageViewer() {
     handleClose,
     libraryItem,
     toggleFavorite,
+    shortcuts,
   ]);
 
   const handleWheel = (event: React.WheelEvent<HTMLDivElement>) => {
     if (!naturalSize) return;
     event.preventDefault();
-
     const stage = stageRef.current;
     if (!stage) return;
     const rect = stage.getBoundingClientRect();
     const cursorX = event.clientX - (rect.left + rect.width / 2);
     const cursorY = event.clientY - (rect.top + rect.height / 2);
-
     const factor = event.deltaY < 0 ? 1.15 : 1 / 1.15;
     const nextZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, zoom * factor));
     const ratio = nextZoom / zoom;
-
     setFitMode("free");
     setPan((prev) => ({
       x: cursorX - (cursorX - prev.x) * ratio,
@@ -374,19 +485,15 @@ export function ImageViewer() {
     if (event.button !== 0 || !naturalSize) return;
     event.currentTarget.setPointerCapture(event.pointerId);
     setIsPanning(true);
-    panStartRef.current = {
-      x: event.clientX,
-      y: event.clientY,
-      px: pan.x,
-      py: pan.y,
-    };
+    panStartRef.current = { x: event.clientX, y: event.clientY, px: pan.x, py: pan.y };
   };
 
   const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
     if (!isPanning || !panStartRef.current) return;
-    const dx = event.clientX - panStartRef.current.x;
-    const dy = event.clientY - panStartRef.current.y;
-    setPan({ x: panStartRef.current.px + dx, y: panStartRef.current.py + dy });
+    setPan({
+      x: panStartRef.current.px + (event.clientX - panStartRef.current.x),
+      y: panStartRef.current.py + (event.clientY - panStartRef.current.y),
+    });
   };
 
   const handlePointerUp = () => {
@@ -396,19 +503,21 @@ export function ImageViewer() {
 
   const handleDoubleClick = () => {
     if (!naturalSize) return;
-    if (fitMode === "fit") {
-      setFitMode("actual");
-      setPan({ x: 0, y: 0 });
-    } else {
-      setFitMode("fit");
-      setPan({ x: 0, y: 0 });
-    }
+    setFitMode((prev) => (prev === "fit" ? "actual" : "fit"));
+    setPan({ x: 0, y: 0 });
   };
 
   if (!viewerPath) return null;
 
   const transform = `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoom}) rotate(${rotation}deg) scaleX(${flipX ? -1 : 1}) scaleY(${flipY ? -1 : 1})`;
   const displayName = inspection?.file.fileName ?? fileNameFromPath(viewerPath);
+  const clipPath = `inset(${(recipe.cropY * 100).toFixed(2)}% ${((1 - recipe.cropX - recipe.cropW) * 100).toFixed(2)}% ${((1 - recipe.cropY - recipe.cropH) * 100).toFixed(2)}% ${(recipe.cropX * 100).toFixed(2)}%)`;
+  const cssFilter = computeRecipeCssFilter(recipe);
+  const rightCompareCandidate = hasNext
+    ? viewerSiblings[currentIndex + 1]
+    : hasPrev
+      ? viewerSiblings[currentIndex - 1]
+      : viewerPath;
 
   return (
     <div
@@ -419,16 +528,14 @@ export function ImageViewer() {
       <div className="viewer-topbar">
         <div className="viewer-topbar-left">
           <Tooltip label="Back to library (Esc)">
-            <button type="button" className="icon-btn" onClick={handleClose} aria-label="Close viewer">
+            <button type="button" className="icon-btn" onClick={() => void handleClose()} aria-label="Close viewer">
               <ArrowLeftIcon size={17} />
             </button>
           </Tooltip>
           <span className="viewer-filename" title={viewerPath}>
             {displayName}
           </span>
-          {inspection && (
-            <span className="viewer-badge">{inspection.format.descriptor.label}</span>
-          )}
+          {inspection && <span className="viewer-badge">{inspection.format.descriptor.label}</span>}
           {inspection?.format.extensionMismatch && (
             <span className="viewer-badge viewer-badge--warn" title="File content differs from extension">
               <WarningIcon size={13} />
@@ -443,8 +550,44 @@ export function ImageViewer() {
               {currentIndex + 1} / {viewerSiblings.length}
             </span>
           )}
+          {viewerSiblings.length > 1 && (
+            <Tooltip label={slideshowActive ? "Pause slideshow (Space)" : "Slideshow (Space)"}>
+              <button
+                type="button"
+                className={cn("icon-btn", slideshowActive && "icon-btn--active")}
+                onClick={() => setSlideshowActive((prev) => !prev)}
+                aria-label="Toggle slideshow"
+              >
+                {slideshowActive ? <PauseIcon size={15} /> : <PlayIcon size={15} />}
+              </button>
+            </Tooltip>
+          )}
+          <Tooltip label="Compare side by side">
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={() => setCompareOpen(true)}
+              aria-label="Compare images"
+            >
+              <CompareIcon size={16} />
+            </button>
+          </Tooltip>
+          <Tooltip label="Edit adjustments (E)">
+            <button
+              type="button"
+              className={cn("icon-btn", showEditor && "icon-btn--active")}
+              onClick={() => {
+                setShowInfo(false);
+                setShowEditor((prev) => !prev);
+              }}
+              aria-label="Toggle editor"
+              aria-pressed={showEditor}
+            >
+              <SlidersIcon size={16} />
+            </button>
+          </Tooltip>
           {libraryItem && (
-            <Tooltip label={libraryItem.isFavorite ? "Remove from favorites (L)" : "Favorite (L)"}>
+            <Tooltip label={libraryItem.isFavorite ? "Remove favorite (L)" : "Favorite (L)"}>
               <button
                 type="button"
                 className="icon-btn"
@@ -462,16 +605,19 @@ export function ImageViewer() {
               type="button"
               className="icon-btn"
               onClick={() => void revealItemInExplorer(viewerPath)}
-              aria-label="Reveal file in Explorer"
+              aria-label="Reveal in Explorer"
             >
-              <FolderOpenIcon size={17} />
+              <FolderOpenIcon size={16} />
             </button>
           </Tooltip>
           <Tooltip label="Image info & histogram (I)">
             <button
               type="button"
               className={cn("icon-btn", showInfo && "icon-btn--active")}
-              onClick={() => setShowInfo((prev) => !prev)}
+              onClick={() => {
+                setShowEditor(false);
+                setShowInfo((prev) => !prev);
+              }}
               aria-label="Toggle metadata panel"
               aria-pressed={showInfo}
             >
@@ -482,7 +628,7 @@ export function ImageViewer() {
             <button
               type="button"
               className="icon-btn"
-              onClick={toggleFullscreen}
+              onClick={() => void toggleFullscreen()}
               aria-label="Toggle fullscreen"
             >
               {isFullscreen ? <ExitFullscreenIcon size={17} /> : <FullscreenIcon size={17} />}
@@ -506,6 +652,12 @@ export function ImageViewer() {
           onPointerCancel={handlePointerUp}
           onDoubleClick={handleDoubleClick}
         >
+          {slideshowActive && (
+            <div className="slideshow-progress" aria-hidden="true">
+              <div className="slideshow-progress-bar" style={{ width: "100%" }} />
+            </div>
+          )}
+
           {viewerSiblings.length > 1 && (
             <>
               <button
@@ -563,7 +715,7 @@ export function ImageViewer() {
                 !isPanning && "viewer-image--smooth",
                 inspection?.image?.hasAlpha && "viewer-image--alpha"
               )}
-              style={{ transform }}
+              style={{ transform, filter: cssFilter, clipPath }}
               onLoad={(event) => {
                 const img = event.currentTarget;
                 setNaturalSize({ w: img.naturalWidth, h: img.naturalHeight });
@@ -578,16 +730,10 @@ export function ImageViewer() {
               onDoubleClick={(e) => e.stopPropagation()}
             >
               <Tooltip label="Zoom out (-)">
-                <button
-                  type="button"
-                  className="viewer-ctrl-btn"
-                  onClick={() => zoomBy(0.8)}
-                  aria-label="Zoom out"
-                >
+                <button type="button" className="viewer-ctrl-btn" onClick={() => zoomBy(0.8)} aria-label="Zoom out">
                   <ZoomOutIcon size={16} />
                 </button>
               </Tooltip>
-
               <button
                 type="button"
                 className="viewer-ctrl-btn viewer-zoom-readout"
@@ -595,24 +741,15 @@ export function ImageViewer() {
                   setFitMode("fit");
                   setPan({ x: 0, y: 0 });
                 }}
-                aria-label="Reset zoom to fit"
               >
                 {Math.round(zoom * 100)}%
               </button>
-
               <Tooltip label="Zoom in (+)">
-                <button
-                  type="button"
-                  className="viewer-ctrl-btn"
-                  onClick={() => zoomBy(1.25)}
-                  aria-label="Zoom in"
-                >
+                <button type="button" className="viewer-ctrl-btn" onClick={() => zoomBy(1.25)} aria-label="Zoom in">
                   <ZoomInIcon size={16} />
                 </button>
               </Tooltip>
-
               <div className="viewer-ctrl-divider" />
-
               <Tooltip label="Fit window (0)">
                 <button
                   type="button"
@@ -621,12 +758,10 @@ export function ImageViewer() {
                     setFitMode("fit");
                     setPan({ x: 0, y: 0 });
                   }}
-                  aria-label="Fit to window"
                 >
                   <FitScreenIcon size={16} />
                 </button>
               </Tooltip>
-
               <Tooltip label="Fit width">
                 <button
                   type="button"
@@ -635,12 +770,10 @@ export function ImageViewer() {
                     setFitMode("width");
                     setPan({ x: 0, y: 0 });
                   }}
-                  aria-label="Fit to width"
                 >
                   <FitWidthIcon size={16} />
                 </button>
               </Tooltip>
-
               <Tooltip label="Fit height">
                 <button
                   type="button"
@@ -649,12 +782,10 @@ export function ImageViewer() {
                     setFitMode("height");
                     setPan({ x: 0, y: 0 });
                   }}
-                  aria-label="Fit to height"
                 >
                   <FitHeightIcon size={16} />
                 </button>
               </Tooltip>
-
               <Tooltip label="Actual size (1)">
                 <button
                   type="button"
@@ -663,53 +794,35 @@ export function ImageViewer() {
                     setFitMode("actual");
                     setPan({ x: 0, y: 0 });
                   }}
-                  aria-label="Actual size 100%"
                 >
                   1:1
                 </button>
               </Tooltip>
-
               <div className="viewer-ctrl-divider" />
-
-              <Tooltip label="Rotate left (Shift+R)">
-                <button
-                  type="button"
-                  className="viewer-ctrl-btn"
-                  onClick={() => setRotation((prev) => prev - 90)}
-                  aria-label="Rotate left"
-                >
+              <Tooltip label="Rotate left">
+                <button type="button" className="viewer-ctrl-btn" onClick={() => setRotation((prev) => prev - 90)}>
                   <RotateLeftIcon size={16} />
                 </button>
               </Tooltip>
-
-              <Tooltip label="Rotate right (R)">
-                <button
-                  type="button"
-                  className="viewer-ctrl-btn"
-                  onClick={() => setRotation((prev) => prev + 90)}
-                  aria-label="Rotate right"
-                >
+              <Tooltip label="Rotate right">
+                <button type="button" className="viewer-ctrl-btn" onClick={() => setRotation((prev) => prev + 90)}>
                   <RotateRightIcon size={16} />
                 </button>
               </Tooltip>
-
-              <Tooltip label="Flip horizontal (H)">
+              <Tooltip label="Flip horizontal">
                 <button
                   type="button"
                   className={cn("viewer-ctrl-btn", flipX && "viewer-ctrl-btn--active")}
                   onClick={() => setFlipX((prev) => !prev)}
-                  aria-label="Flip horizontal"
                 >
                   <FlipHorizontalIcon size={16} />
                 </button>
               </Tooltip>
-
-              <Tooltip label="Flip vertical (V)">
+              <Tooltip label="Flip vertical">
                 <button
                   type="button"
                   className={cn("viewer-ctrl-btn", flipY && "viewer-ctrl-btn--active")}
                   onClick={() => setFlipY((prev) => !prev)}
-                  aria-label="Flip vertical"
                 >
                   <FlipVerticalIcon size={16} />
                 </button>
@@ -725,7 +838,33 @@ export function ImageViewer() {
             histogramLoading={histogramLoading}
           />
         )}
+
+        {showEditor && !error && (
+          <EditorPanel
+            sourcePath={viewerPath}
+            fileName={displayName}
+            orientation={inspection?.exif.orientation ?? null}
+            recipe={{ ...recipe, rotation, flipH: flipX, flipV: flipY }}
+            canUndo={undoStack.length > 0}
+            canRedo={redoStack.length > 0}
+            onChange={updateRecipe}
+            onUndo={handleUndo}
+            onRedo={handleRedo}
+            onReset={handleResetRecipe}
+            onSaveRecipe={libraryItem ? handleSaveRecipe : undefined}
+            onToast={showToast}
+            imageAspect={naturalSize && naturalSize.h > 0 ? naturalSize.w / naturalSize.h : 1.5}
+          />
+        )}
       </div>
+
+      {compareOpen && (
+        <CompareOverlay
+          leftPath={viewerPath}
+          initialRightPath={rightCompareCandidate}
+          onClose={() => setCompareOpen(false)}
+        />
+      )}
     </div>
   );
 }

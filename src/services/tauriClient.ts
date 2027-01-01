@@ -1,10 +1,12 @@
 import { invoke } from "@tauri-apps/api/core";
-import { open } from "@tauri-apps/plugin-dialog";
+import { open, save } from "@tauri-apps/plugin-dialog";
 import {
   Album,
   AppInfo,
   AppSettings,
   DEFAULT_SETTINGS,
+  DuplicateGroup,
+  EditRecipe,
   FormatDescriptor,
   HistogramData,
   ImageInspection,
@@ -250,4 +252,51 @@ export async function renameMediaFile(itemId: number, newName: string): Promise<
 
 export async function trashMediaFile(itemId: number): Promise<void> {
   return invoke<void>("trash_media_file", { itemId });
+}
+
+/* Phase 5 — Non-destructive Editing, Export & Duplicate Detection */
+export async function loadEditRecipe(itemId: number): Promise<EditRecipe | null> {
+  if (!isTauriEnvironment()) return null;
+  return invoke<EditRecipe | null>("load_edit_recipe", { itemId });
+}
+
+export async function saveEditRecipe(itemId: number, recipe: EditRecipe): Promise<void> {
+  return invoke<void>("save_edit_recipe", { itemId, recipe });
+}
+
+export async function resetEditRecipe(itemId: number): Promise<void> {
+  return invoke<void>("reset_edit_recipe", { itemId });
+}
+
+export async function pickExportPath(defaultName: string, format: string): Promise<string | null> {
+  if (!isTauriEnvironment()) return null;
+  const result = await save({
+    title: "Export Edited Image",
+    defaultPath: defaultName,
+    filters: [{ name: format.toUpperCase(), extensions: [format] }],
+  });
+  return typeof result === "string" ? result : null;
+}
+
+export async function exportEditedImage(
+  sourcePath: string,
+  destPath: string,
+  orientation: number | null,
+  recipe: EditRecipe,
+  format: string,
+  quality: number
+): Promise<string> {
+  return invoke<string>("export_edited_image", {
+    sourcePath,
+    destPath,
+    orientation,
+    recipe,
+    format,
+    quality,
+  });
+}
+
+export async function findDuplicates(includeSimilar: boolean): Promise<DuplicateGroup[]> {
+  if (!isTauriEnvironment()) return [];
+  return invoke<DuplicateGroup[]>("find_duplicates", { includeSimilar });
 }

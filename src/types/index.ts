@@ -22,7 +22,26 @@ export interface AppSettings {
   defaultSortField: SortField;
   defaultSortDirection: SortDirection;
   reducedMotion: boolean;
+  slideshowIntervalSec: number;
+  shortcuts: Record<string, string>;
 }
+
+export const DEFAULT_SHORTCUTS: Record<string, string> = {
+  prevImage: "ArrowLeft",
+  nextImage: "ArrowRight",
+  zoomIn: "=",
+  zoomOut: "-",
+  fitWindow: "0",
+  actualSize: "1",
+  rotateRight: "r",
+  flipHorizontal: "h",
+  flipVertical: "v",
+  fullscreen: "f",
+  toggleInfo: "i",
+  toggleFavorite: "l",
+  toggleEditor: "e",
+  toggleSlideshow: " ",
+};
 
 export interface AppInfo {
   name: string;
@@ -41,6 +60,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   defaultSortField: "date",
   defaultSortDirection: "desc",
   reducedMotion: false,
+  slideshowIntervalSec: 4,
+  shortcuts: DEFAULT_SHORTCUTS,
 };
 
 export type FormatCategory =
@@ -220,4 +241,44 @@ export interface ScanComplete {
   skipped: number;
   pruned: number;
   cancelled: boolean;
+}
+
+export interface EditRecipe {
+  exposure: number;
+  brightness: number;
+  contrast: number;
+  saturation: number;
+  temperature: number;
+  tint: number;
+  sharpness: number;
+  rotation: number;
+  flipH: boolean;
+  flipV: boolean;
+  cropX: number;
+  cropY: number;
+  cropW: number;
+  cropH: number;
+}
+
+export const DEFAULT_EDIT_RECIPE: EditRecipe = {
+  exposure: 0,
+  brightness: 0,
+  contrast: 0,
+  saturation: 0,
+  temperature: 0,
+  tint: 0,
+  sharpness: 0,
+  rotation: 0,
+  flipH: false,
+  flipV: false,
+  cropX: 0,
+  cropY: 0,
+  cropW: 1,
+  cropH: 1,
+};
+
+export interface DuplicateGroup {
+  kind: "exact" | "similar";
+  signature: string;
+  items: MediaItem[];
 }

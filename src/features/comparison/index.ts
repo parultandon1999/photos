@@ -1,2 +1,1 @@
-// Phase 5 — Side-by-side synchronized image comparison module
-export {};
+export { CompareOverlay } from "@/features/comparison/CompareOverlay";

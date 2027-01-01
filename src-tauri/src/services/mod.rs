@@ -1,5 +1,6 @@
 //! Phase 3+ — Background worker orchestration, job cancellation, and indexing services.
 
+pub mod duplicates;
 pub mod indexer;
 pub mod watcher;
 

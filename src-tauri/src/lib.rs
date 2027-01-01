@@ -51,6 +51,11 @@ pub fn run() {
             commands::org_commands::reveal_file,
             commands::org_commands::rename_media_file,
             commands::org_commands::trash_media_file,
+            commands::advanced_commands::load_edit_recipe,
+            commands::advanced_commands::save_edit_recipe,
+            commands::advanced_commands::reset_edit_recipe,
+            commands::advanced_commands::export_edited_image,
+            commands::advanced_commands::find_duplicates,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Photos application");

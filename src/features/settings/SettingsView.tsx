@@ -2,7 +2,13 @@ import { useEffect, useState } from "react";
 import { MonitorIcon, MoonIcon, SunIcon } from "@/components/Icons";
 import { getSupportedFormats } from "@/services/tauriClient";
 import { useAppStore } from "@/stores/appStore";
-import { DensityMode, FormatDescriptor, SortField, ThemeMode } from "@/types";
+import {
+  DEFAULT_SHORTCUTS,
+  DensityMode,
+  FormatDescriptor,
+  SortField,
+  ThemeMode,
+} from "@/types";
 import { formatBytes } from "@/utils/formatters";
 import { cn } from "@/utils/cn";
 
@@ -26,6 +32,30 @@ const SORT_FIELDS: Array<{ value: SortField; label: string }> = [
   { value: "format", label: "Format" },
 ];
 
+const SHORTCUT_LABELS: Array<{ key: string; label: string }> = [
+  { key: "prevImage", label: "Previous image" },
+  { key: "nextImage", label: "Next image" },
+  { key: "zoomIn", label: "Zoom in" },
+  { key: "zoomOut", label: "Zoom out" },
+  { key: "fitWindow", label: "Fit to window" },
+  { key: "actualSize", label: "Actual size (100%)" },
+  { key: "rotateRight", label: "Rotate right" },
+  { key: "flipHorizontal", label: "Flip horizontal" },
+  { key: "flipVertical", label: "Flip vertical" },
+  { key: "fullscreen", label: "Fullscreen" },
+  { key: "toggleInfo", label: "Info & histogram" },
+  { key: "toggleFavorite", label: "Toggle favorite" },
+  { key: "toggleEditor", label: "Toggle editor" },
+  { key: "toggleSlideshow", label: "Slideshow play/pause" },
+];
+
+function formatKeyLabel(key: string): string {
+  if (key === " ") return "Space";
+  if (key === "ArrowLeft") return "←";
+  if (key === "ArrowRight") return "→";
+  return key.toUpperCase();
+}
+
 export function SettingsView() {
   const {
     settings,
@@ -39,6 +69,24 @@ export function SettingsView() {
     showToast,
   } = useAppStore();
   const [formats, setFormats] = useState<FormatDescriptor[]>([]);
+  const [recordingKey, setRecordingKey] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!recordingKey) return;
+    const onKey = (event: KeyboardEvent) => {
+      event.preventDefault();
+      if (event.key === "Escape") {
+        setRecordingKey(null);
+        return;
+      }
+      const next = { ...(settings.shortcuts ?? DEFAULT_SHORTCUTS), [recordingKey]: event.key };
+      updateSettings({ shortcuts: next });
+      setRecordingKey(null);
+      showToast("Shortcut updated");
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [recordingKey, settings.shortcuts, updateSettings, showToast]);
 
   useEffect(() => {
     getSupportedFormats()
@@ -259,6 +307,61 @@ export function SettingsView() {
             </div>
           </div>
         )}
+
+        <div className="settings-section">
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+            <h2 className="settings-section-title" style={{ borderBottom: "none", paddingBottom: 0 }}>
+              Slideshow & Shortcuts
+            </h2>
+            <button
+              type="button"
+              className="scan-cancel-btn"
+              onClick={() => {
+                updateSettings({ shortcuts: DEFAULT_SHORTCUTS });
+                showToast("Shortcuts reset to defaults");
+              }}
+            >
+              Reset shortcuts
+            </button>
+          </div>
+          <div className="settings-row">
+            <div className="settings-row-info">
+              <span className="settings-row-label">Slideshow interval</span>
+              <span className="settings-row-desc">Seconds between automatic image transitions</span>
+            </div>
+            <div className="range-control">
+              <input
+                type="range"
+                className="range-slider"
+                min={1}
+                max={15}
+                step={1}
+                value={settings.slideshowIntervalSec ?? 4}
+                onChange={(e) => updateSettings({ slideshowIntervalSec: Number(e.target.value) })}
+                aria-label="Slideshow interval seconds"
+              />
+              <span className="range-value">{settings.slideshowIntervalSec ?? 4}s</span>
+            </div>
+          </div>
+          <div className="shortcut-grid">
+            {SHORTCUT_LABELS.map((entry) => {
+              const bound = (settings.shortcuts ?? DEFAULT_SHORTCUTS)[entry.key] ?? "";
+              const isRec = recordingKey === entry.key;
+              return (
+                <div key={entry.key} className="shortcut-row">
+                  <span className="shortcut-label">{entry.label}</span>
+                  <button
+                    type="button"
+                    className={cn("shortcut-key-btn", isRec && "shortcut-key-btn--recording")}
+                    onClick={() => setRecordingKey(isRec ? null : entry.key)}
+                  >
+                    {isRec ? "Press key…" : formatKeyLabel(bound)}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </div>
 
         {formats.length > 0 && (
           <div className="settings-section">

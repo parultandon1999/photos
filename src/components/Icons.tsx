@@ -466,3 +466,83 @@ export function FolderOpenIcon({ size = 15, className }: IconProps) {
     </svg>
   );
 }
+
+/* Phase 5 — Editor, Compare, Slideshow & Duplicates icons */
+export function SlidersIcon({ size = 16, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <path d="M4 7h10" />
+      <path d="M18 7h2" />
+      <circle cx="16" cy="7" r="2" />
+      <path d="M4 12h4" />
+      <path d="M12 12h8" />
+      <circle cx="10" cy="12" r="2" />
+      <path d="M4 17h12" />
+      <circle cx="18" cy="17" r="2" />
+    </svg>
+  );
+}
+
+export function PlayIcon({ size = 16, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)} fill="currentColor" stroke="none">
+      <path d="M8 5.6v12.8L18.5 12 8 5.6Z" />
+    </svg>
+  );
+}
+
+export function PauseIcon({ size = 16, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)} fill="currentColor" stroke="none">
+      <rect x="7" y="5.5" width="3.6" height="13" rx="1" />
+      <rect x="13.4" y="5.5" width="3.6" height="13" rx="1" />
+    </svg>
+  );
+}
+
+export function CompareIcon({ size = 16, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <rect x="3.5" y="5" width="7" height="14" rx="1.4" />
+      <rect x="13.5" y="5" width="7" height="14" rx="1.4" />
+      <path d="M12 3v18" strokeDasharray="2 2.2" />
+    </svg>
+  );
+}
+
+export function UndoIcon({ size = 15, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <path d="M8 7H4.5v3.5" />
+      <path d="M4.5 10.5A7.5 7.5 0 1 1 6 16.5" />
+    </svg>
+  );
+}
+
+export function RedoIcon({ size = 15, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <path d="M16 7h3.5v3.5" />
+      <path d="M19.5 10.5A7.5 7.5 0 1 0 18 16.5" />
+    </svg>
+  );
+}
+
+export function DownloadIcon({ size = 15, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <path d="M12 4v11" />
+      <path d="m7.5 11.2 4.5 4.3 4.5-4.3" />
+      <path d="M5 19.5h14" />
+    </svg>
+  );
+}
+
+export function DuplicateIcon({ size = 16, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <rect x="3.5" y="3.5" width="11.5" height="11.5" rx="2" />
+      <path d="M9 19.5h8.5a2 2 0 0 0 2-2V9" />
+    </svg>
+  );
+}
