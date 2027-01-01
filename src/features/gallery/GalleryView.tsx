@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { FolderIcon, HomeIcon, ImageIcon } from "@/components/Icons";
+import { CloseIcon, FolderIcon, HomeIcon, ImageIcon } from "@/components/Icons";
 import { Toolbar } from "@/components/Toolbar";
 import { AdaptiveGrid } from "@/features/gallery/AdaptiveGrid";
 import { MediaListView } from "@/features/gallery/MediaListView";
@@ -15,6 +15,7 @@ export function GalleryView() {
     libraryItems,
     libraryTotal,
     searchQuery,
+    setSearchQuery,
     formatFilter,
     setFormatFilter,
     viewMode,
@@ -56,6 +57,37 @@ export function GalleryView() {
         </div>
         <Toolbar />
       </div>
+
+      {(searchQuery || formatFilter !== "all") && (
+        <div className="active-filters-bar" aria-label="Active filters">
+          {searchQuery && (
+            <span className="active-filter-pill">
+              Search: &ldquo;{searchQuery}&rdquo;
+              <button type="button" onClick={() => setSearchQuery("")} aria-label="Clear search">
+                <CloseIcon size={11} />
+              </button>
+            </span>
+          )}
+          {formatFilter !== "all" && (
+            <span className="active-filter-pill">
+              Format: {formatFilter.toUpperCase()}
+              <button type="button" onClick={() => setFormatFilter("all")} aria-label="Clear format filter">
+                <CloseIcon size={11} />
+              </button>
+            </span>
+          )}
+          <button
+            type="button"
+            className="scan-cancel-btn"
+            onClick={() => {
+              setSearchQuery("");
+              setFormatFilter("all");
+            }}
+          >
+            Clear all
+          </button>
+        </div>
+      )}
 
       {libraryItems.length === 0 ? (
         <div className="empty-state">

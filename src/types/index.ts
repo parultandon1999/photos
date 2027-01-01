@@ -282,6 +282,18 @@ export interface EditRecipe {
   cropY: number;
   cropW: number;
   cropH: number;
+  // Pro color & creative adjustments
+  highlights: number;
+  shadows: number;
+  whites: number;
+  blacks: number;
+  vibrance: number;
+  clarity: number;
+  vignette: number;
+  grain: number;
+  fade: number;
+  blur: number;
+  blackAndWhite: boolean;
 }
 
 export const DEFAULT_EDIT_RECIPE: EditRecipe = {
@@ -299,7 +311,40 @@ export const DEFAULT_EDIT_RECIPE: EditRecipe = {
   cropY: 0,
   cropW: 1,
   cropH: 1,
+  highlights: 0,
+  shadows: 0,
+  whites: 0,
+  blacks: 0,
+  vibrance: 0,
+  clarity: 0,
+  vignette: 0,
+  grain: 0,
+  fade: 0,
+  blur: 0,
+  blackAndWhite: false,
 };
+
+export interface BgRemoveOptions {
+  tolerance: number;
+  feather: number;
+  backgroundMode: "transparent" | "white" | "black" | "warm" | "blur";
+  blurRadius: number;
+}
+
+export interface BrushStroke {
+  points: Array<[number, number]>;
+  radius: number;
+}
+
+export interface AutoEnhanceSuggestion {
+  exposure: number;
+  brightness: number;
+  contrast: number;
+  highlights: number;
+  shadows: number;
+  vibrance: number;
+  sharpness: number;
+}
 
 export interface DuplicateGroup {
   kind: "exact" | "similar";

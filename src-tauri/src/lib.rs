@@ -82,6 +82,11 @@ pub fn run() {
             commands::extra_commands::batch_set_favorite,
             commands::extra_commands::batch_trash_files,
             commands::extra_commands::batch_export_copies,
+            commands::pro_editor_commands::auto_enhance_image,
+            commands::pro_editor_commands::apply_background_remove,
+            commands::pro_editor_commands::apply_brush_erase,
+            commands::pro_editor_commands::apply_brush_blur,
+            commands::pro_editor_commands::has_optional_onnx_model,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Photos application");

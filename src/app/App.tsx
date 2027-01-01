@@ -4,6 +4,7 @@ import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { TitleBar } from "@/components/TitleBar";
 import { Sidebar } from "@/components/Sidebar";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { CommandPalette } from "@/components/CommandPalette";
 import { GalleryView } from "@/features/gallery/GalleryView";
 import { FavoritesView } from "@/features/favorites/FavoritesView";
 import { AlbumsView } from "@/features/albums/AlbumsView";
@@ -30,6 +31,19 @@ function WorkspaceRouter() {
   } = useAppStore();
 
   const [isDragOver, setIsDragOver] = useState(false);
+  const [commandOpen, setCommandOpen] = useState(false);
+
+  // Global Ctrl+K Command Palette shortcut
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setCommandOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   const handleFocusSearch = useCallback(() => {
     if (viewerPath) return;
@@ -137,6 +151,7 @@ function WorkspaceRouter() {
       <ErrorBoundary>
         <ImageViewer />
       </ErrorBoundary>
+      <CommandPalette open={commandOpen} onClose={() => setCommandOpen(false)} />
       {isDragOver && (
         <div className="drop-overlay" aria-hidden="true">
           <div className="drop-overlay-card">Drop image to open in Photos</div>

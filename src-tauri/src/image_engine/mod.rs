@@ -1,9 +1,12 @@
 //! Phase 2 — Modular image format detection, decoder registry, and rendering pipeline.
 
+pub mod bg_remove;
 pub mod decoder;
 pub mod editor;
 pub mod formats;
+pub mod inpaint;
 pub mod jxl_decoder;
+pub mod pro_editor;
 pub mod raw_preview;
 pub mod wic_decoder;
 

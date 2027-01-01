@@ -25,6 +25,18 @@ pub struct EditRecipe {
     pub crop_y: f32, // 0..1
     pub crop_w: f32, // 0..1
     pub crop_h: f32, // 0..1
+    // Pro color & creative fields (all default 0 / false for backward compatibility with saved recipes)
+    pub highlights: f32,      // -100..100
+    pub shadows: f32,         // -100..100
+    pub whites: f32,          // -100..100
+    pub blacks: f32,          // -100..100
+    pub vibrance: f32,        // -100..100
+    pub clarity: f32,         // 0..100
+    pub vignette: f32,        // -100..100
+    pub grain: f32,           // 0..100
+    pub fade: f32,            // 0..100
+    pub blur: f32,            // 0..100
+    pub black_and_white: bool,
 }
 
 impl Default for EditRecipe {
@@ -44,6 +56,17 @@ impl Default for EditRecipe {
             crop_y: 0.0,
             crop_w: 1.0,
             crop_h: 1.0,
+            highlights: 0.0,
+            shadows: 0.0,
+            whites: 0.0,
+            blacks: 0.0,
+            vibrance: 0.0,
+            clarity: 0.0,
+            vignette: 0.0,
+            grain: 0.0,
+            fade: 0.0,
+            blur: 0.0,
+            black_and_white: false,
         }
     }
 }
@@ -142,6 +165,9 @@ pub fn apply_recipe(img: DynamicImage, recipe: &EditRecipe) -> DynamicImage {
         let threshold = 4;
         out = out.unsharpen(sigma, threshold);
     }
+
+    // 5. Pro tonal, vibrance, clarity, vignette, grain, fade, B&W & blur effects
+    out = crate::image_engine::pro_editor::apply_pro_effects(out, recipe);
 
     out
 }

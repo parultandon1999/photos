@@ -33,11 +33,15 @@ import {
 } from "@/components/Icons";
 import { Tooltip } from "@/components/Tooltip";
 import { CompareOverlay } from "@/features/comparison/CompareOverlay";
+import { ActiveCanvasTool, BrushOverlay, MarkupItem } from "@/features/editor/BrushOverlay";
 import { CropOverlay } from "@/features/editor/CropOverlay";
-import { EditorPanel, computeRecipeCssFilter } from "@/features/editor/EditorPanel";
+import { EditorPanel, StudioTab, computeRecipeCssFilter } from "@/features/editor/EditorPanel";
 import { MetadataPanel } from "@/features/metadata/MetadataPanel";
 import { FilmstripBar } from "@/features/viewer/FilmstripBar";
 import {
+  applyBackgroundRemove,
+  applyBrushBlur,
+  applyBrushErase,
   copyImageToClipboard,
   decodeImageToBlobUrl,
   extractOcrText,
@@ -53,6 +57,8 @@ import {
 } from "@/services/tauriClient";
 import { useAppStore } from "@/stores/appStore";
 import {
+  BgRemoveOptions,
+  BrushStroke,
   DEFAULT_EDIT_RECIPE,
   DEFAULT_SHORTCUTS,
   EditRecipe,
@@ -114,6 +120,19 @@ export function ImageViewer() {
   const [slideshowActive, setSlideshowActive] = useState(false);
   const [ocrResult, setOcrResult] = useState<OcrResult | null>(null);
   const [ocrLoading, setOcrLoading] = useState(false);
+
+  // Pro Editing Studio state
+  const [studioTab, setStudioTab] = useState<StudioTab>("adjust");
+  const [brushTool, setBrushTool] = useState<ActiveCanvasTool | null>(null);
+  const [brushSize, setBrushSize] = useState(26);
+  const [markupColor, setMarkupColor] = useState("#ef4444");
+  const [strokes, setStrokes] = useState<BrushStroke[]>([]);
+  const [markups, setMarkups] = useState<MarkupItem[]>([]);
+  const [editedPreviewUrl, setEditedPreviewUrl] = useState<string | null>(null);
+  const [studioBusy, setStudioBusy] = useState(false);
+  const [peekingOriginal, setPeekingOriginal] = useState(false);
+  const [hudIdle, setHudIdle] = useState(false);
+  const idleTimerRef = useRef<number | null>(null);
 
   const libraryByPath = useMemo(() => {
     const map = new Map<string, (typeof libraryItems)[number]>();
@@ -188,6 +207,14 @@ export function ImageViewer() {
     setOcrResult(null);
     setOcrLoading(false);
     setCropMode(false);
+    setBrushTool(null);
+    setStrokes([]);
+    setMarkups([]);
+    setEditedPreviewUrl((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return null;
+    });
+    setPeekingOriginal(false);
     setNaturalSize(null);
     setRotation(0);
     setFlipX(false);
@@ -542,6 +569,9 @@ export function ImageViewer() {
       } else if (matchesShortcut(event, shortcuts.toggleSlideshow)) {
         event.preventDefault();
         setSlideshowActive((prev) => !prev);
+      } else if (event.key === "\\") {
+        event.preventDefault();
+        setPeekingOriginal((prev) => !prev);
       }
     };
 
@@ -627,9 +657,29 @@ export function ImageViewer() {
       });
   }, [viewerPath, inspection?.isVideo, showToast]);
 
-  // Measure rendered image rect cleanly inside stage when interactive crop mode activates
+  // Auto-hide fullscreen HUD after 2.2s of pointer inactivity
   useEffect(() => {
-    if (!cropMode || !stageRef.current || !imgRef.current) return;
+    if (!isFullscreen) {
+      setHudIdle(false);
+      return;
+    }
+    const resetTimer = () => {
+      setHudIdle(false);
+      if (idleTimerRef.current !== null) window.clearTimeout(idleTimerRef.current);
+      idleTimerRef.current = window.setTimeout(() => setHudIdle(true), 2200);
+    };
+    resetTimer();
+    window.addEventListener("mousemove", resetTimer, { passive: true });
+    return () => {
+      if (idleTimerRef.current !== null) window.clearTimeout(idleTimerRef.current);
+      window.removeEventListener("mousemove", resetTimer);
+    };
+  }, [isFullscreen]);
+
+  // Measure rendered image rect cleanly inside stage when crop or brush overlay activates
+  useEffect(() => {
+    const needsRect = cropMode || Boolean(brushTool && showEditor);
+    if (!needsRect || !stageRef.current || !imgRef.current) return;
     const measure = () => {
       const s = stageRef.current?.getBoundingClientRect();
       const i = imgRef.current?.getBoundingClientRect();
@@ -648,7 +698,142 @@ export function ImageViewer() {
       window.clearTimeout(id);
       window.removeEventListener("resize", measure);
     };
-  }, [cropMode, zoom, pan, rotation, showEditor, naturalSize]);
+  }, [cropMode, brushTool, zoom, pan, rotation, showEditor, naturalSize]);
+
+  const handleRunBgRemove = useCallback(
+    async (opts: BgRemoveOptions) => {
+      if (!viewerPath) return;
+      setStudioBusy(true);
+      try {
+        const url = await applyBackgroundRemove(
+          viewerPath,
+          inspection?.exif.orientation ?? null,
+          opts
+        );
+        setEditedPreviewUrl((prev) => {
+          if (prev) URL.revokeObjectURL(prev);
+          return url;
+        });
+        showToast("Background removed offline");
+      } catch (err) {
+        showToast(String(err));
+      } finally {
+        setStudioBusy(false);
+      }
+    },
+    [viewerPath, inspection?.exif.orientation, showToast]
+  );
+
+  const handleRunBrushErase = useCallback(async () => {
+    if (!viewerPath || strokes.length === 0) return;
+    setStudioBusy(true);
+    try {
+      const url = await applyBrushErase(
+        viewerPath,
+        inspection?.exif.orientation ?? null,
+        strokes
+      );
+      setEditedPreviewUrl((prev) => {
+        if (prev) URL.revokeObjectURL(prev);
+        return url;
+      });
+      setStrokes([]);
+      showToast("Erased painted region offline");
+    } catch (err) {
+      showToast(String(err));
+    } finally {
+      setStudioBusy(false);
+    }
+  }, [viewerPath, inspection?.exif.orientation, strokes, showToast]);
+
+  const handleRunBrushBlur = useCallback(async () => {
+    if (!viewerPath || strokes.length === 0) return;
+    setStudioBusy(true);
+    try {
+      const url = await applyBrushBlur(
+        viewerPath,
+        inspection?.exif.orientation ?? null,
+        strokes,
+        14
+      );
+      setEditedPreviewUrl((prev) => {
+        if (prev) URL.revokeObjectURL(prev);
+        return url;
+      });
+      setStrokes([]);
+      showToast("Applied privacy blur");
+    } catch (err) {
+      showToast(String(err));
+    } finally {
+      setStudioBusy(false);
+    }
+  }, [viewerPath, inspection?.exif.orientation, strokes, showToast]);
+
+  const handleSaveMarkupPng = useCallback(async () => {
+    const img = imgRef.current;
+    if (!img || markups.length === 0) return;
+    const canvas = document.createElement("canvas");
+    canvas.width = img.naturalWidth;
+    canvas.height = img.naturalHeight;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.drawImage(img, 0, 0);
+    const w = canvas.width;
+    const h = canvas.height;
+    const scaleRatio = w / Math.max(cropImageRect.width, 1);
+
+    for (const m of markups) {
+      ctx.save();
+      ctx.strokeStyle = m.color;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.lineWidth = (m.tool === "highlighter" ? m.size * 2.4 : m.size) * scaleRatio;
+      ctx.globalAlpha = m.tool === "highlighter" ? 0.35 : 1;
+      if (m.tool === "pen" || m.tool === "highlighter") {
+        ctx.beginPath();
+        m.points.forEach(([nx, ny], i) => {
+          if (i === 0) ctx.moveTo(nx * w, ny * h);
+          else ctx.lineTo(nx * w, ny * h);
+        });
+        ctx.stroke();
+      } else if (m.tool === "rect" && m.points.length >= 2) {
+        const [ax, ay] = m.points[0];
+        const [bx, by] = m.points[m.points.length - 1];
+        ctx.strokeRect(ax * w, ay * h, (bx - ax) * w, (by - ay) * h);
+      } else if (m.tool === "arrow" && m.points.length >= 2) {
+        const [ax, ay] = m.points[0];
+        const [bx, by] = m.points[m.points.length - 1];
+        const x1 = ax * w;
+        const y1 = ay * h;
+        const x2 = bx * w;
+        const y2 = by * h;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+        const angle = Math.atan2(y2 - y1, x2 - x1);
+        const head = Math.max(14, ctx.lineWidth * 3);
+        ctx.beginPath();
+        ctx.moveTo(x2, y2);
+        ctx.lineTo(x2 - head * Math.cos(angle - Math.PI / 6), y2 - head * Math.sin(angle - Math.PI / 6));
+        ctx.moveTo(x2, y2);
+        ctx.lineTo(x2 - head * Math.cos(angle + Math.PI / 6), y2 - head * Math.sin(angle + Math.PI / 6));
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    canvas.toBlob((blob) => {
+      if (!blob) return;
+      const url = URL.createObjectURL(blob);
+      setEditedPreviewUrl((prev) => {
+        if (prev) URL.revokeObjectURL(prev);
+        return url;
+      });
+      setMarkups([]);
+      showToast("Markup flattened into preview");
+    }, "image/png");
+  }, [markups, cropImageRect.width, showToast]);
 
   if (!viewerPath) return null;
 
@@ -664,7 +849,11 @@ export function ImageViewer() {
 
   return (
     <div
-      className={cn("viewer-overlay", isFullscreen && "viewer-overlay--fullscreen")}
+      className={cn(
+        "viewer-overlay",
+        isFullscreen && "viewer-overlay--fullscreen",
+        hudIdle && "viewer-overlay--idle"
+      )}
       role="dialog"
       aria-label={`Image viewer: ${displayName}`}
     >
@@ -934,20 +1123,21 @@ export function ImageViewer() {
 
           {!loading && !error && imageUrl && !inspection?.isVideo && (
             <>
+              {peekingOriginal && <div className="peek-badge">Showing Original (\)</div>}
               <img
                 ref={imgRef}
-                src={imageUrl}
+                src={peekingOriginal ? imageUrl : (editedPreviewUrl ?? imageUrl)}
                 alt={displayName}
                 draggable={false}
                 className={cn(
                   "viewer-image",
                   !isPanning && "viewer-image--smooth",
-                  inspection?.image?.hasAlpha && "viewer-image--alpha"
+                  (inspection?.image?.hasAlpha || Boolean(editedPreviewUrl)) && "viewer-image--alpha"
                 )}
                 style={{
                   transform,
-                  filter: cssFilter,
-                  clipPath: cropMode ? undefined : clipPath,
+                  filter: peekingOriginal ? "none" : cssFilter,
+                  clipPath: cropMode || peekingOriginal ? undefined : clipPath,
                 }}
                 onLoad={(event) => {
                   const img = event.currentTarget;
@@ -959,6 +1149,18 @@ export function ImageViewer() {
                   imageRect={cropImageRect}
                   recipe={recipe}
                   onChange={updateRecipe}
+                />
+              )}
+              {showEditor && brushTool && !cropMode && cropImageRect.width > 0 && (
+                <BrushOverlay
+                  imageRect={cropImageRect}
+                  tool={brushTool}
+                  brushRadiusPx={brushSize}
+                  color={markupColor}
+                  strokes={strokes}
+                  markups={markups}
+                  onAddStroke={(s) => setStrokes((prev) => [...prev, s])}
+                  onAddMarkup={(m) => setMarkups((prev) => [...prev, m])}
                 />
               )}
             </>
@@ -1106,9 +1308,44 @@ export function ImageViewer() {
             imageAspect={naturalSize && naturalSize.h > 0 ? naturalSize.w / naturalSize.h : 1.5}
             cropMode={cropMode}
             onToggleCropMode={() => {
-              if (!cropMode) setFitMode("fit");
+              if (!cropMode) {
+                setBrushTool(null);
+                setFitMode("fit");
+              }
               setCropMode((prev) => !prev);
             }}
+            activeTab={studioTab}
+            onTabChange={setStudioTab}
+            brushTool={brushTool}
+            onBrushToolChange={(t) => {
+              if (t) {
+                setCropMode(false);
+                setFitMode("fit");
+              }
+              setBrushTool(t);
+            }}
+            brushSize={brushSize}
+            onBrushSizeChange={setBrushSize}
+            markupColor={markupColor}
+            onMarkupColorChange={setMarkupColor}
+            strokes={strokes}
+            markups={markups}
+            onClearStrokes={() => setStrokes([])}
+            onClearMarkups={() => setMarkups([])}
+            onUndoMarkup={() => setMarkups((prev) => prev.slice(0, -1))}
+            onRunBgRemove={handleRunBgRemove}
+            onRunBrushErase={handleRunBrushErase}
+            onRunBrushBlur={handleRunBrushBlur}
+            onSaveMarkupPng={handleSaveMarkupPng}
+            hasRasterEdits={Boolean(editedPreviewUrl)}
+            onRevertRaster={() => {
+              setEditedPreviewUrl((prev) => {
+                if (prev) URL.revokeObjectURL(prev);
+                return null;
+              });
+              showToast("Reverted to original image");
+            }}
+            busy={studioBusy}
           />
         )}
       </div>

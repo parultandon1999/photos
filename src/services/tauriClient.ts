@@ -4,6 +4,9 @@ import {
   Album,
   AppInfo,
   AppSettings,
+  AutoEnhanceSuggestion,
+  BgRemoveOptions,
+  BrushStroke,
   DEFAULT_SETTINGS,
   DuplicateGroup,
   EditRecipe,
@@ -395,4 +398,58 @@ export async function batchTrashFiles(itemIds: number[]): Promise<number> {
 
 export async function batchExportCopies(itemIds: number[], destDir: string): Promise<number> {
   return invoke<number>("batch_export_copies", { itemIds, destDir });
+}
+
+/* Pro Editing Studio — Auto Enhance, Background Removal, Brush Erase & Privacy Blur */
+export async function autoEnhanceImage(
+  path: string,
+  orientation: number | null
+): Promise<AutoEnhanceSuggestion> {
+  return invoke<AutoEnhanceSuggestion>("auto_enhance_image", { path, orientation });
+}
+
+export async function applyBackgroundRemove(
+  path: string,
+  orientation: number | null,
+  options: BgRemoveOptions
+): Promise<string> {
+  const bytes = await invoke<ArrayBuffer>("apply_background_remove", {
+    path,
+    orientation,
+    options,
+  });
+  return URL.createObjectURL(new Blob([bytes], { type: "image/png" }));
+}
+
+export async function applyBrushErase(
+  path: string,
+  orientation: number | null,
+  strokes: BrushStroke[]
+): Promise<string> {
+  const bytes = await invoke<ArrayBuffer>("apply_brush_erase", {
+    path,
+    orientation,
+    strokes,
+  });
+  return URL.createObjectURL(new Blob([bytes], { type: "image/png" }));
+}
+
+export async function applyBrushBlur(
+  path: string,
+  orientation: number | null,
+  strokes: BrushStroke[],
+  sigma: number
+): Promise<string> {
+  const bytes = await invoke<ArrayBuffer>("apply_brush_blur", {
+    path,
+    orientation,
+    strokes,
+    sigma,
+  });
+  return URL.createObjectURL(new Blob([bytes], { type: "image/png" }));
+}
+
+export async function hasOptionalOnnxModel(): Promise<boolean> {
+  if (!isTauriEnvironment()) return false;
+  return invoke<boolean>("has_optional_onnx_model");
 }
