@@ -3,6 +3,7 @@ import { FolderIcon, HomeIcon, ImageIcon } from "@/components/Icons";
 import { Toolbar } from "@/components/Toolbar";
 import { AdaptiveGrid } from "@/features/gallery/AdaptiveGrid";
 import { MediaListView } from "@/features/gallery/MediaListView";
+import { useItemActions } from "@/hooks/useItemActions";
 import { useAppStore } from "@/stores/appStore";
 import { MediaItem } from "@/types";
 import { groupItemsByDate } from "@/utils/formatters";
@@ -12,13 +13,18 @@ export function GalleryView() {
     libraryItems,
     libraryTotal,
     searchQuery,
+    formatFilter,
+    setFormatFilter,
     viewMode,
     sortField,
     settings,
     addFolderToLibrary,
     openImageViewer,
     openFromLibraryList,
+    toggleFavorite,
   } = useAppStore();
+
+  const { openContextMenu, renderOverlays } = useItemActions();
 
   const densityGap =
     settings.density === "compact" ? 6 : settings.density === "spacious" ? 14 : 10;
@@ -28,9 +34,10 @@ export function GalleryView() {
     return groupItemsByDate(libraryItems);
   }, [libraryItems, sortField, viewMode]);
 
+  const siblingPaths = useMemo(() => libraryItems.map((entry) => entry.path), [libraryItems]);
+
   const handleOpenItem = (item: MediaItem) => {
-    const paths = libraryItems.map((entry) => entry.path);
-    openFromLibraryList(item.path, paths);
+    openFromLibraryList(item.path, siblingPaths);
   };
 
   return (
@@ -40,6 +47,7 @@ export function GalleryView() {
           <h1 className="page-title">All Photos</h1>
           <p className="page-subtitle">
             {libraryTotal.toLocaleString()} {libraryTotal === 1 ? "item" : "items"}
+            {formatFilter !== "all" ? ` · Filtered: ${formatFilter.toUpperCase()}` : ""}
           </p>
         </div>
         <Toolbar />
@@ -51,14 +59,27 @@ export function GalleryView() {
             <HomeIcon size={22} />
           </div>
           <h2 className="empty-state-title">
-            {searchQuery ? `No matches for "${searchQuery}"` : "Build your photo library"}
+            {searchQuery || formatFilter !== "all"
+              ? "No matching photos"
+              : "Build your photo library"}
           </h2>
           <p className="empty-state-description">
-            {searchQuery
-              ? "Try a different filename, extension, format, or camera model."
+            {searchQuery || formatFilter !== "all"
+              ? "Try clearing your search or format filter."
               : "Add a folder to index images in place into SQLite with cached thumbnails and date-grouped rows, or open a single image right away."}
           </p>
-          {!searchQuery && (
+          {searchQuery || formatFilter !== "all" ? (
+            formatFilter !== "all" && (
+              <button
+                type="button"
+                className="outline-btn"
+                style={{ marginTop: 18 }}
+                onClick={() => setFormatFilter("all")}
+              >
+                Clear filter
+              </button>
+            )
+          ) : (
             <div className="empty-state-actions">
               <button
                 type="button"
@@ -80,7 +101,11 @@ export function GalleryView() {
           )}
         </div>
       ) : viewMode === "list" ? (
-        <MediaListView items={libraryItems} onOpenItem={handleOpenItem} />
+        <MediaListView
+          items={libraryItems}
+          onOpenItem={handleOpenItem}
+          onContextMenuItem={openContextMenu}
+        />
       ) : grouped ? (
         <div className="gallery-sections">
           {grouped.map((group) => (
@@ -94,6 +119,8 @@ export function GalleryView() {
                 targetRowHeight={settings.thumbnailSize}
                 gap={densityGap}
                 onOpenItem={handleOpenItem}
+                onToggleFavorite={(item) => void toggleFavorite(item)}
+                onContextMenuItem={openContextMenu}
               />
             </div>
           ))}
@@ -105,9 +132,13 @@ export function GalleryView() {
             targetRowHeight={settings.thumbnailSize}
             gap={densityGap}
             onOpenItem={handleOpenItem}
+            onToggleFavorite={(item) => void toggleFavorite(item)}
+            onContextMenuItem={openContextMenu}
           />
         </div>
       )}
+
+      {renderOverlays(siblingPaths)}
     </section>
   );
 }

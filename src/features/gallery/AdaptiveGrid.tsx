@@ -1,12 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { HeartFilledIcon, HeartIcon } from "@/components/Icons";
 import { ThumbnailImage } from "@/features/gallery/ThumbnailImage";
 import { MediaItem } from "@/types";
+import { cn } from "@/utils/cn";
 
 interface AdaptiveGridProps {
   items: MediaItem[];
   targetRowHeight: number;
   gap: number;
   onOpenItem: (item: MediaItem) => void;
+  onToggleFavorite?: (item: MediaItem) => void;
+  onContextMenuItem?: (event: React.MouseEvent, item: MediaItem) => void;
 }
 
 interface LayoutTile {
@@ -50,7 +54,6 @@ function buildJustifiedRows(
     const availableW = Math.max(containerWidth - totalGap, 1);
 
     let rowHeight = availableW / ratioSum;
-    // Prevent a sparse trailing row from stretching into giant thumbnails
     if (isLast && rowHeight > targetHeight * 1.35) {
       rowHeight = targetHeight;
     } else {
@@ -63,7 +66,6 @@ function buildJustifiedRows(
       height: Math.round(rowHeight),
     }));
 
-    // Distribute rounding pixels across the last tile when row is justified
     if (!isLast && tiles.length > 0) {
       const usedW = tiles.reduce((sum, t) => sum + t.width, 0) + totalGap;
       const diff = Math.floor(containerWidth - usedW);
@@ -98,7 +100,14 @@ function buildJustifiedRows(
   return rows;
 }
 
-export function AdaptiveGrid({ items, targetRowHeight, gap, onOpenItem }: AdaptiveGridProps) {
+export function AdaptiveGrid({
+  items,
+  targetRowHeight,
+  gap,
+  onOpenItem,
+  onToggleFavorite,
+  onContextMenuItem,
+}: AdaptiveGridProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [width, setWidth] = useState(0);
 
@@ -127,15 +136,41 @@ export function AdaptiveGrid({ items, targetRowHeight, gap, onOpenItem }: Adapti
       {rows.map((row) => (
         <div key={row.key} className="adaptive-row" style={{ height: row.height }}>
           {row.tiles.map(({ item, width: tileW, height: tileH }) => (
-            <button
+            <div
               key={item.id}
-              type="button"
               className="photo-tile"
               style={{ width: tileW, height: tileH }}
-              onClick={() => onOpenItem(item)}
+              role="button"
+              tabIndex={0}
               aria-label={item.fileName}
+              onClick={() => onOpenItem(item)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  onOpenItem(item);
+                }
+              }}
+              onContextMenu={(e) => {
+                if (!onContextMenuItem) return;
+                e.preventDefault();
+                onContextMenuItem(e, item);
+              }}
             >
               <ThumbnailImage item={item} />
+              {onToggleFavorite && (
+                <button
+                  type="button"
+                  className={cn("tile-fav-btn", item.isFavorite && "tile-fav-btn--active")}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onToggleFavorite(item);
+                  }}
+                  aria-label={item.isFavorite ? "Remove from favorites" : "Add to favorites"}
+                  aria-pressed={item.isFavorite}
+                >
+                  {item.isFavorite ? <HeartFilledIcon size={14} /> : <HeartIcon size={14} />}
+                </button>
+              )}
               <div className="photo-tile-overlay">
                 <span className="photo-tile-name">{item.fileName}</span>
                 {item.width && item.height && (
@@ -144,7 +179,7 @@ export function AdaptiveGrid({ items, targetRowHeight, gap, onOpenItem }: Adapti
                   </span>
                 )}
               </div>
-            </button>
+            </div>
           ))}
         </div>
       ))}

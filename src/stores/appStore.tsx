@@ -10,6 +10,7 @@ import {
 } from "react";
 import { listen } from "@tauri-apps/api/event";
 import {
+  Album,
   AppInfo,
   AppSettings,
   DEFAULT_SETTINGS,
@@ -20,27 +21,39 @@ import {
   ResolvedTheme,
   ScanComplete,
   ScanProgress,
+  SmartCollectionCounts,
   SortDirection,
   SortField,
   ViewMode,
 } from "@/types";
 import {
+  addItemsToAlbum,
   addLibraryFolder,
   cancelLibraryScan,
   clearThumbnailCache,
+  createAlbum,
+  deleteAlbum,
   getAppInfo,
   getLibraryStats,
+  getSmartCollectionCounts,
   isTauriEnvironment,
+  listAlbums,
   listLibraryFolders,
   listSiblingImages,
   loadSettings,
   pickFolder,
   pickImageFile,
   queryLibraryItems,
+  removeItemsFromAlbum,
   removeLibraryFolder,
+  renameAlbum,
+  renameMediaFile,
   rescanAllFolders,
   rescanFolder,
+  revealFile,
   saveSettings,
+  setItemFavorite,
+  trashMediaFile,
 } from "@/services/tauriClient";
 import { useTheme } from "@/hooks/useTheme";
 import { clearMemoryThumbnailCache } from "@/features/gallery/ThumbnailImage";
@@ -50,6 +63,8 @@ interface AppContextValue {
   setActiveSection: (section: NavSection) => void;
   searchQuery: string;
   setSearchQuery: (query: string) => void;
+  formatFilter: string;
+  setFormatFilter: (filter: string) => void;
   viewMode: ViewMode;
   setViewMode: (mode: ViewMode) => void;
   sortField: SortField;
@@ -84,13 +99,35 @@ interface AppContextValue {
   rescanAll: () => Promise<void>;
   cancelScan: () => Promise<void>;
   clearCache: () => Promise<number>;
+  // Phase 4 — Organization
+  albums: Album[];
+  smartCounts: SmartCollectionCounts;
+  toggleFavorite: (item: MediaItem) => Promise<void>;
+  createNewAlbum: (name: string) => Promise<Album | null>;
+  renameExistingAlbum: (albumId: number, name: string) => Promise<void>;
+  deleteExistingAlbum: (albumId: number, name: string) => Promise<void>;
+  addToAlbum: (albumId: number, itemIds: number[]) => Promise<void>;
+  removeFromAlbum: (albumId: number, itemIds: number[]) => Promise<void>;
+  revealItemInExplorer: (path: string) => Promise<void>;
+  copyItemPath: (path: string) => Promise<void>;
+  renameItemFile: (item: MediaItem, newName: string) => Promise<void>;
+  trashItemFile: (item: MediaItem) => Promise<void>;
 }
+
+const DEFAULT_SMART_COUNTS: SmartCollectionCounts = {
+  recentlyAdded: 0,
+  largeImages: 0,
+  rawImages: 0,
+  screenshots: 0,
+  geotagged: 0,
+};
 
 const AppContext = createContext<AppContextValue | null>(null);
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const [activeSection, setActiveSection] = useState<NavSection>("all");
   const [searchQuery, setSearchQuery] = useState("");
+  const [formatFilter, setFormatFilter] = useState("all");
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
   const [settingsReady, setSettingsReady] = useState(false);
   const [viewMode, setViewModeState] = useState<ViewMode>(DEFAULT_SETTINGS.defaultViewMode);
@@ -108,6 +145,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [folders, setFolders] = useState<LibraryFolder[]>([]);
   const [libraryStats, setLibraryStats] = useState<LibraryStats | null>(null);
   const [scanProgress, setScanProgress] = useState<ScanProgress | null>(null);
+  const [albums, setAlbums] = useState<Album[]>([]);
+  const [smartCounts, setSmartCounts] = useState<SmartCollectionCounts>(DEFAULT_SMART_COUNTS);
 
   const toastTimerRef = useRef<number | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
@@ -125,11 +164,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }, 3000);
   }, []);
 
-  // Load initial settings, app info, folders, and stats
   useEffect(() => {
     let active = true;
-    Promise.all([loadSettings(), getAppInfo(), listLibraryFolders(), getLibraryStats()])
-      .then(([loadedSettings, info, folderList, stats]) => {
+    Promise.all([
+      loadSettings(),
+      getAppInfo(),
+      listLibraryFolders(),
+      getLibraryStats(),
+      listAlbums(),
+      getSmartCollectionCounts(),
+    ])
+      .then(([loadedSettings, info, folderList, stats, albumList, counts]) => {
         if (!active) return;
         setSettings(loadedSettings);
         setViewModeState(loadedSettings.defaultViewMode);
@@ -138,6 +183,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setAppInfo(info);
         setFolders(folderList);
         setLibraryStats(stats);
+        setAlbums(albumList);
+        setSmartCounts(counts);
         setSettingsReady(true);
       })
       .catch(() => {
@@ -151,9 +198,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const refreshLibrary = useCallback(async () => {
     try {
-      const [result, folderList, stats] = await Promise.all([
+      const [result, folderList, stats, albumList, counts] = await Promise.all([
         queryLibraryItems({
           search: searchQuery || undefined,
+          formatFilter: formatFilter !== "all" ? formatFilter : undefined,
           sortField,
           sortDirection,
           limit: 5000,
@@ -161,17 +209,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
         }),
         listLibraryFolders(),
         getLibraryStats(),
+        listAlbums(),
+        getSmartCollectionCounts(),
       ]);
       setLibraryItems(result.items);
       setLibraryTotal(result.total);
       setFolders(folderList);
       setLibraryStats(stats);
+      setAlbums(albumList);
+      setSmartCounts(counts);
     } catch {
       // Keep UI responsive
     }
-  }, [searchQuery, sortField, sortDirection]);
+  }, [searchQuery, formatFilter, sortField, sortDirection]);
 
-  // Re-query SQLite whenever search or sorting changes (lightweight debounce for typing)
   useEffect(() => {
     const timer = window.setTimeout(() => {
       void refreshLibrary();
@@ -179,7 +230,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return () => window.clearTimeout(timer);
   }, [refreshLibrary, searchQuery]);
 
-  // Listen to live background indexing progress & completion events
   useEffect(() => {
     if (!isTauriEnvironment()) return;
     let unlistenProgress: (() => void) | undefined;
@@ -187,7 +237,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
     listen<ScanProgress>("library:scan-progress", (event) => {
       setScanProgress(event.payload);
-      // Periodically refresh gallery while indexing so new photos appear progressively!
       if (event.payload.indexed > 0 && event.payload.indexed % 40 === 0) {
         void refreshLibrary();
       }
@@ -369,12 +418,152 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return freed;
   }, [refreshLibrary]);
 
+  /* Phase 4 — Organization actions */
+  const toggleFavorite = useCallback(
+    async (item: MediaItem) => {
+      try {
+        const next = !item.isFavorite;
+        await setItemFavorite(item.id, next);
+        setLibraryItems((prev) =>
+          prev.map((entry) => (entry.id === item.id ? { ...entry, isFavorite: next } : entry))
+        );
+        void getLibraryStats().then(setLibraryStats).catch(() => {});
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : "Failed to update favorite.");
+      }
+    },
+    [showToast]
+  );
+
+  const createNewAlbum = useCallback(
+    async (name: string) => {
+      try {
+        const album = await createAlbum(name);
+        showToast(`Created album "${album.name}"`);
+        await refreshLibrary();
+        return album;
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : "Could not create album.");
+        return null;
+      }
+    },
+    [refreshLibrary, showToast]
+  );
+
+  const renameExistingAlbum = useCallback(
+    async (albumId: number, name: string) => {
+      try {
+        await renameAlbum(albumId, name);
+        showToast(`Renamed album to "${name.trim()}"`);
+        await refreshLibrary();
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : "Could not rename album.");
+      }
+    },
+    [refreshLibrary, showToast]
+  );
+
+  const deleteExistingAlbum = useCallback(
+    async (albumId: number, name: string) => {
+      try {
+        await deleteAlbum(albumId);
+        showToast(`Deleted album "${name}"`);
+        await refreshLibrary();
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : "Could not delete album.");
+      }
+    },
+    [refreshLibrary, showToast]
+  );
+
+  const addToAlbum = useCallback(
+    async (albumId: number, itemIds: number[]) => {
+      try {
+        const added = await addItemsToAlbum(albumId, itemIds);
+        const album = albums.find((a) => a.id === albumId);
+        showToast(
+          added > 0
+            ? `Added to "${album?.name ?? "album"}"`
+            : `Already in "${album?.name ?? "album"}"`
+        );
+        await refreshLibrary();
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : "Could not add to album.");
+      }
+    },
+    [albums, refreshLibrary, showToast]
+  );
+
+  const removeFromAlbum = useCallback(
+    async (albumId: number, itemIds: number[]) => {
+      try {
+        await removeItemsFromAlbum(albumId, itemIds);
+        showToast("Removed from album");
+        await refreshLibrary();
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : "Could not remove from album.");
+      }
+    },
+    [refreshLibrary, showToast]
+  );
+
+  const revealItemInExplorer = useCallback(
+    async (path: string) => {
+      try {
+        await revealFile(path);
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : "Could not reveal file.");
+      }
+    },
+    [showToast]
+  );
+
+  const copyItemPath = useCallback(
+    async (path: string) => {
+      try {
+        await navigator.clipboard.writeText(path);
+        showToast("Copied file path");
+      } catch {
+        showToast("Could not copy path");
+      }
+    },
+    [showToast]
+  );
+
+  const renameItemFile = useCallback(
+    async (item: MediaItem, newName: string) => {
+      try {
+        await renameMediaFile(item.id, newName);
+        showToast(`Renamed to ${newName.trim()}`);
+        await refreshLibrary();
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : "Rename failed.");
+      }
+    },
+    [refreshLibrary, showToast]
+  );
+
+  const trashItemFile = useCallback(
+    async (item: MediaItem) => {
+      try {
+        await trashMediaFile(item.id);
+        showToast(`Moved ${item.fileName} to Recycle Bin`);
+        await refreshLibrary();
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : "Could not delete file.");
+      }
+    },
+    [refreshLibrary, showToast]
+  );
+
   const value = useMemo<AppContextValue>(
     () => ({
       activeSection,
       setActiveSection,
       searchQuery,
       setSearchQuery,
+      formatFilter,
+      setFormatFilter,
       viewMode,
       setViewMode,
       sortField,
@@ -407,10 +596,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
       rescanAll,
       cancelScan,
       clearCache,
+      albums,
+      smartCounts,
+      toggleFavorite,
+      createNewAlbum,
+      renameExistingAlbum,
+      deleteExistingAlbum,
+      addToAlbum,
+      removeFromAlbum,
+      revealItemInExplorer,
+      copyItemPath,
+      renameItemFile,
+      trashItemFile,
     }),
     [
       activeSection,
       searchQuery,
+      formatFilter,
       viewMode,
       setViewMode,
       sortField,
@@ -442,6 +644,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
       rescanAll,
       cancelScan,
       clearCache,
+      albums,
+      smartCounts,
+      toggleFavorite,
+      createNewAlbum,
+      renameExistingAlbum,
+      deleteExistingAlbum,
+      addToAlbum,
+      removeFromAlbum,
+      revealItemInExplorer,
+      copyItemPath,
+      renameItemFile,
+      trashItemFile,
     ]
   );
 

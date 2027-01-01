@@ -1,6 +1,7 @@
 //! Phase 3 — SQLite library database, schema, migrations, and query layer.
 
 pub mod models;
+pub mod organization;
 
 use chrono::Utc;
 use models::{
@@ -359,8 +360,61 @@ impl Database {
             bind_values.push(rusqlite::types::Value::Integer(folder_id));
         }
 
+        if let Some(album_id) = query.album_id {
+            conditions.push(
+                "EXISTS (SELECT 1 FROM album_items ai WHERE ai.media_item_id = media_items.id AND ai.album_id = ?)"
+                    .to_string(),
+            );
+            bind_values.push(rusqlite::types::Value::Integer(album_id));
+        }
+
         if query.favorites_only.unwrap_or(false) {
             conditions.push("is_favorite = 1".to_string());
+        }
+
+        if query.geotagged_only.unwrap_or(false) {
+            conditions.push("gps_lat IS NOT NULL AND gps_lon IS NOT NULL".to_string());
+        }
+
+        if let Some(fmt_filter) = query.format_filter.as_deref() {
+            let trimmed = fmt_filter.trim().to_lowercase();
+            if !trimmed.is_empty() && trimmed != "all" {
+                if trimmed == "raw" {
+                    conditions.push(
+                        "extension IN ('cr2','cr3','nef','nrw','arw','dng','raf','orf','rw2','pef')"
+                            .to_string(),
+                    );
+                } else {
+                    conditions.push("LOWER(format_id) = ?".to_string());
+                    bind_values.push(rusqlite::types::Value::Text(trimmed));
+                }
+            }
+        }
+
+        if let Some(smart) = query.smart_collection.as_deref() {
+            match smart {
+                "recent" => {
+                    let cutoff = (Utc::now() - chrono::Duration::days(7)).to_rfc3339();
+                    conditions.push("added_at >= ?".to_string());
+                    bind_values.push(rusqlite::types::Value::Text(cutoff));
+                }
+                "large" => {
+                    conditions.push("COALESCE(width, 0) * COALESCE(height, 0) >= 8000000".to_string());
+                }
+                "raw" => {
+                    conditions.push(
+                        "extension IN ('cr2','cr3','nef','nrw','arw','dng','raf','orf','rw2','pef')"
+                            .to_string(),
+                    );
+                }
+                "screenshots" => {
+                    conditions.push(
+                        "(LOWER(file_name) LIKE '%screenshot%' OR LOWER(file_name) LIKE '%screen shot%')"
+                            .to_string(),
+                    );
+                }
+                _ => {}
+            }
         }
 
         if let Some(raw_search) = query.search.as_deref() {
@@ -368,10 +422,10 @@ impl Database {
             if !trimmed.is_empty() {
                 let pattern = format!("%{}%", trimmed.to_lowercase());
                 conditions.push(
-                    "(LOWER(file_name) LIKE ? OR LOWER(extension) LIKE ? OR LOWER(path) LIKE ? OR LOWER(COALESCE(camera_model, '')) LIKE ? OR LOWER(format_label) LIKE ?)"
+                    "(LOWER(file_name) LIKE ? OR LOWER(extension) LIKE ? OR LOWER(path) LIKE ? OR LOWER(COALESCE(camera_model, '')) LIKE ? OR LOWER(format_label) LIKE ? OR EXISTS (SELECT 1 FROM album_items ai JOIN albums a ON a.id = ai.album_id WHERE ai.media_item_id = media_items.id AND LOWER(a.name) LIKE ?))"
                         .to_string(),
                 );
-                for _ in 0..5 {
+                for _ in 0..6 {
                     bind_values.push(rusqlite::types::Value::Text(pattern.clone()));
                 }
             }
@@ -418,7 +472,7 @@ impl Database {
             "SELECT id, folder_id, path, file_name, extension, format_id, format_label, mime_type,
                     support_status, size_bytes, width, height, orientation, aspect_ratio,
                     date_taken, modified_at, created_at, added_at,
-                    camera_make, camera_model, is_favorite, has_alpha, thumb_key
+                    camera_make, camera_model, is_favorite, has_alpha, thumb_key, gps_lat, gps_lon
              FROM media_items
              {where_clause}
              ORDER BY {order_expr}
@@ -449,7 +503,7 @@ impl Database {
             "SELECT id, folder_id, path, file_name, extension, format_id, format_label, mime_type,
                     support_status, size_bytes, width, height, orientation, aspect_ratio,
                     date_taken, modified_at, created_at, added_at,
-                    camera_make, camera_model, is_favorite, has_alpha, thumb_key
+                    camera_make, camera_model, is_favorite, has_alpha, thumb_key, gps_lat, gps_lon
              FROM media_items
              WHERE id = ?1",
             params![item_id],
@@ -526,6 +580,8 @@ fn map_media_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<MediaItem> {
         is_favorite: is_fav != 0,
         has_alpha: has_alpha != 0,
         thumb_key: row.get(22)?,
+        gps_lat: row.get(23)?,
+        gps_lon: row.get(24)?,
     })
 }
 

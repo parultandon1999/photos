@@ -6,6 +6,7 @@ import "@/styles/global.css";
 import "@/styles/layout.css";
 import "@/styles/viewer.css";
 import "@/styles/gallery.css";
+import "@/styles/organization.css";
 import { App } from "@/app/App";
 
 const rootElement = document.getElementById("root");

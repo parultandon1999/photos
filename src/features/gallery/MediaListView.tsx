@@ -5,9 +5,10 @@ import { formatBytes, formatShortDate } from "@/utils/formatters";
 interface MediaListViewProps {
   items: MediaItem[];
   onOpenItem: (item: MediaItem) => void;
+  onContextMenuItem?: (event: React.MouseEvent, item: MediaItem) => void;
 }
 
-export function MediaListView({ items, onOpenItem }: MediaListViewProps) {
+export function MediaListView({ items, onOpenItem, onContextMenuItem }: MediaListViewProps) {
   return (
     <div className="media-list" role="list" aria-label="Image list">
       <div className="media-list-header">
@@ -26,6 +27,11 @@ export function MediaListView({ items, onOpenItem }: MediaListViewProps) {
           className="media-list-row"
           role="listitem"
           onClick={() => onOpenItem(item)}
+          onContextMenu={(e) => {
+            if (!onContextMenuItem) return;
+            e.preventDefault();
+            onContextMenuItem(e, item);
+          }}
         >
           <div className="media-list-thumb">
             <ThumbnailImage item={item} />

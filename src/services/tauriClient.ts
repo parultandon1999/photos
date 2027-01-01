@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 import {
+  Album,
   AppInfo,
   AppSettings,
   DEFAULT_SETTINGS,
@@ -11,6 +12,7 @@ import {
   LibraryQuery,
   LibraryQueryResult,
   LibraryStats,
+  SmartCollectionCounts,
 } from "@/types";
 
 const LOCAL_STORAGE_KEY = "photos.settings.v1";
@@ -194,4 +196,58 @@ export async function fetchThumbnailBlobUrl(itemId: number, hasAlpha: boolean): 
 
 export async function clearThumbnailCache(): Promise<number> {
   return invoke<number>("clear_thumbnail_cache");
+}
+
+/* Phase 4 — Favorites, Albums, Smart Collections & Safe File Ops */
+export async function setItemFavorite(itemId: number, isFavorite: boolean): Promise<boolean> {
+  return invoke<boolean>("set_favorite", { itemId, isFavorite });
+}
+
+export async function toggleFavoriteByPath(path: string): Promise<boolean | null> {
+  if (!isTauriEnvironment()) return null;
+  return invoke<boolean | null>("toggle_favorite_by_path", { path });
+}
+
+export async function createAlbum(name: string): Promise<Album> {
+  return invoke<Album>("create_album", { name });
+}
+
+export async function renameAlbum(albumId: number, name: string): Promise<void> {
+  return invoke<void>("rename_album", { albumId, name });
+}
+
+export async function deleteAlbum(albumId: number): Promise<void> {
+  return invoke<void>("delete_album", { albumId });
+}
+
+export async function listAlbums(): Promise<Album[]> {
+  if (!isTauriEnvironment()) return [];
+  return invoke<Album[]>("list_albums");
+}
+
+export async function addItemsToAlbum(albumId: number, itemIds: number[]): Promise<number> {
+  return invoke<number>("add_items_to_album", { albumId, itemIds });
+}
+
+export async function removeItemsFromAlbum(albumId: number, itemIds: number[]): Promise<void> {
+  return invoke<void>("remove_items_from_album", { albumId, itemIds });
+}
+
+export async function getSmartCollectionCounts(): Promise<SmartCollectionCounts> {
+  if (!isTauriEnvironment()) {
+    return { recentlyAdded: 0, largeImages: 0, rawImages: 0, screenshots: 0, geotagged: 0 };
+  }
+  return invoke<SmartCollectionCounts>("get_smart_collection_counts");
+}
+
+export async function revealFile(path: string): Promise<void> {
+  return invoke<void>("reveal_file", { path });
+}
+
+export async function renameMediaFile(itemId: number, newName: string): Promise<string> {
+  return invoke<string>("rename_media_file", { itemId, newName });
+}
+
+export async function trashMediaFile(itemId: number): Promise<void> {
+  return invoke<void>("trash_media_file", { itemId });
 }

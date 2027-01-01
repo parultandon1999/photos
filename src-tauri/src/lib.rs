@@ -39,6 +39,18 @@ pub fn run() {
             commands::library_commands::get_library_stats,
             commands::library_commands::get_thumbnail,
             commands::library_commands::clear_thumbnail_cache,
+            commands::org_commands::set_favorite,
+            commands::org_commands::toggle_favorite_by_path,
+            commands::org_commands::create_album,
+            commands::org_commands::rename_album,
+            commands::org_commands::delete_album,
+            commands::org_commands::list_albums,
+            commands::org_commands::add_items_to_album,
+            commands::org_commands::remove_items_from_album,
+            commands::org_commands::get_smart_collection_counts,
+            commands::org_commands::reveal_file,
+            commands::org_commands::rename_media_file,
+            commands::org_commands::trash_media_file,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Photos application");

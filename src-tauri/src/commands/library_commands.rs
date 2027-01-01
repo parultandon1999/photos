@@ -1,6 +1,7 @@
 use crate::database::models::{LibraryFolder, LibraryQuery, LibraryQueryResult, LibraryStats};
 use crate::database::Database;
 use crate::services::indexer::scan_folder;
+use crate::services::watcher::FolderWatcher;
 use crate::services::ScanController;
 use crate::thumbnails::{cache_size_bytes, clear_cache, compute_thumb_key, get_or_generate_thumbnail};
 use std::path::PathBuf;
@@ -12,6 +13,7 @@ pub struct AppState {
     pub db: Arc<Database>,
     pub scan_controller: ScanController,
     pub thumb_cache_dir: PathBuf,
+    pub watcher: Arc<FolderWatcher>,
 }
 
 #[tauri::command]
@@ -33,6 +35,7 @@ pub async fn add_library_folder(
         .unwrap_or_else(|| trimmed.clone());
 
     let folder = state.db.add_or_get_folder(&trimmed, &label)?;
+    state.watcher.sync_folders(&state.db);
 
     // Spawn background incremental indexing task without blocking UI.
     let db = Arc::clone(&state.db);
@@ -63,7 +66,9 @@ pub fn list_library_folders(state: State<'_, AppState>) -> Result<Vec<LibraryFol
 
 #[tauri::command]
 pub fn remove_library_folder(state: State<'_, AppState>, folder_id: i64) -> Result<(), String> {
-    state.db.remove_folder(folder_id)
+    state.db.remove_folder(folder_id)?;
+    state.watcher.sync_folders(&state.db);
+    Ok(())
 }
 
 #[tauri::command]
@@ -205,9 +210,13 @@ pub fn init_app_state(app: &AppHandle) -> Result<AppState, String> {
         .map_err(|err| format!("Failed to resolve app cache dir: {err}"))?
         .join("thumbnails");
 
+    let scan_controller = ScanController::default();
+    let watcher = FolderWatcher::start(app.clone(), Arc::clone(&db), scan_controller.clone());
+
     Ok(AppState {
         db,
-        scan_controller: ScanController::default(),
+        scan_controller,
         thumb_cache_dir: cache_dir,
+        watcher,
     })
 }

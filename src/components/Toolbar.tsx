@@ -23,6 +23,16 @@ const SORT_OPTIONS: Array<{ field: SortField; label: string }> = [
   { field: "format", label: "Format" },
 ];
 
+const FORMAT_FILTERS: Array<{ id: string; label: string }> = [
+  { id: "all", label: "All" },
+  { id: "jpeg", label: "JPEG" },
+  { id: "png", label: "PNG" },
+  { id: "webp", label: "WebP" },
+  { id: "gif", label: "GIF" },
+  { id: "svg", label: "SVG" },
+  { id: "raw", label: "RAW" },
+];
+
 export function Toolbar() {
   const {
     searchQuery,
@@ -33,6 +43,8 @@ export function Toolbar() {
     setSortField,
     sortDirection,
     setSortDirection,
+    formatFilter,
+    setFormatFilter,
     searchInputRef,
     addFolderToLibrary,
     openImageViewer,
@@ -105,10 +117,10 @@ export function Toolbar() {
       </Tooltip>
 
       <div className="popover-anchor" ref={sortRef}>
-        <Tooltip label="Sort & order">
+        <Tooltip label="Sort & filter">
           <button
             type="button"
-            className={cn("icon-btn", sortOpen && "icon-btn--active")}
+            className={cn("icon-btn icon-btn-dot", sortOpen && "icon-btn--active")}
             onClick={() => {
               setAddOpen(false);
               setSortOpen((prev) => !prev);
@@ -117,11 +129,26 @@ export function Toolbar() {
             aria-expanded={sortOpen}
           >
             <SortFilterIcon size={18} />
+            {formatFilter !== "all" && <span className="filter-active-dot" aria-hidden="true" />}
           </button>
         </Tooltip>
 
         {sortOpen && (
-          <div className="popover" role="menu" aria-label="Sort options">
+          <div className="popover" role="menu" aria-label="Sort and filter options" style={{ minWidth: 238 }}>
+            <div className="popover-section-label">Filter format</div>
+            <div className="filter-chips">
+              {FORMAT_FILTERS.map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  className={cn("filter-chip", formatFilter === f.id && "filter-chip--active")}
+                  onClick={() => setFormatFilter(f.id)}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+            <div className="popover-divider" />
             <div className="popover-section-label">Sort by</div>
             {SORT_OPTIONS.map((option) => (
               <button

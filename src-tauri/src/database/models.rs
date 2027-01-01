@@ -38,6 +38,8 @@ pub struct MediaItem {
     pub is_favorite: bool,
     pub has_alpha: bool,
     pub thumb_key: Option<String>,
+    pub gps_lat: Option<f64>,
+    pub gps_lon: Option<f64>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -45,11 +47,37 @@ pub struct MediaItem {
 pub struct LibraryQuery {
     pub search: Option<String>,
     pub folder_id: Option<i64>,
+    pub album_id: Option<i64>,
     pub favorites_only: Option<bool>,
+    pub format_filter: Option<String>,
+    pub smart_collection: Option<String>,
+    pub geotagged_only: Option<bool>,
     pub sort_field: Option<String>,
     pub sort_direction: Option<String>,
     pub limit: Option<i64>,
     pub offset: Option<i64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Album {
+    pub id: i64,
+    pub name: String,
+    pub cover_item_id: Option<i64>,
+    pub cover_has_alpha: bool,
+    pub item_count: i64,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SmartCollectionCounts {
+    pub recently_added: i64,
+    pub large_images: i64,
+    pub raw_images: i64,
+    pub screenshots: i64,
+    pub geotagged: i64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

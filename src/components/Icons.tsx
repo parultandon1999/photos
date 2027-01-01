@@ -430,3 +430,39 @@ export function ImageIcon({ size = 16, className }: IconProps) {
     </svg>
   );
 }
+
+/* Phase 4 — Organization & File Ops icons */
+export function HeartFilledIcon({ size = 16, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)} fill="currentColor" stroke="currentColor">
+      <path d="M12 19.4s-7-4.35-8.4-8.55A4.65 4.65 0 0 1 12 6.8a4.65 4.65 0 0 1 8.4 4.05C19 15.05 12 19.4 12 19.4Z" />
+    </svg>
+  );
+}
+
+export function CopyIcon({ size = 15, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <rect x="8.5" y="8.5" width="11" height="11" rx="2" />
+      <path d="M5.5 15.5h-.8A1.7 1.7 0 0 1 3 13.8V5.2a1.7 1.7 0 0 1 1.7-1.7h8.6A1.7 1.7 0 0 1 15 5.2v.8" />
+    </svg>
+  );
+}
+
+export function EditIcon({ size = 15, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <path d="M4.5 19.5h3.2l10.2-10.2a1.6 1.6 0 0 0 0-2.2l-1-1a1.6 1.6 0 0 0-2.2 0L4.5 16.3v3.2Z" />
+      <path d="m13.5 7.3 3.2 3.2" />
+    </svg>
+  );
+}
+
+export function FolderOpenIcon({ size = 15, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <path d="M3.5 17.5V7.2a1.6 1.6 0 0 1 1.6-1.6h4.2l1.8 2h6.8a1.6 1.6 0 0 1 1.6 1.6v1.3" />
+      <path d="M3.5 17.5 6 11.4a1.2 1.2 0 0 1 1.1-.8h13a1 1 0 0 1 .95 1.35l-2 5.4a1.4 1.4 0 0 1-1.3.95H4.8a1.3 1.3 0 0 1-1.3-1.8Z" />
+    </svg>
+  );
+}

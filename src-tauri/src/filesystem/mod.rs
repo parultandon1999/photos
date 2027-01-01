@@ -1,5 +1,7 @@
 //! Phase 2/3/4 — Safe filesystem scanning, path validation, file operations, and folder watching.
 
+pub mod ops;
+
 use crate::image_engine::formats::is_known_image_extension;
 use std::fs;
 use std::path::{Path, PathBuf};

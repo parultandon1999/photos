@@ -1,6 +1,7 @@
 //! Phase 3+ — Background worker orchestration, job cancellation, and indexing services.
 
 pub mod indexer;
+pub mod watcher;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;

@@ -153,16 +153,42 @@ export interface MediaItem {
   isFavorite: boolean;
   hasAlpha: boolean;
   thumbKey: string | null;
+  gpsLat: number | null;
+  gpsLon: number | null;
 }
+
+export type SmartCollectionId = "recent" | "large" | "raw" | "screenshots";
 
 export interface LibraryQuery {
   search?: string;
   folderId?: number | null;
+  albumId?: number | null;
   favoritesOnly?: boolean;
+  formatFilter?: string | null;
+  smartCollection?: SmartCollectionId | null;
+  geotaggedOnly?: boolean;
   sortField?: SortField;
   sortDirection?: SortDirection;
   limit?: number;
   offset?: number;
+}
+
+export interface Album {
+  id: number;
+  name: string;
+  coverItemId: number | null;
+  coverHasAlpha: boolean;
+  itemCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SmartCollectionCounts {
+  recentlyAdded: number;
+  largeImages: number;
+  rawImages: number;
+  screenshots: number;
+  geotagged: number;
 }
 
 export interface LibraryQueryResult {

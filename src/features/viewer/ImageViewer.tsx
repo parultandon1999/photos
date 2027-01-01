@@ -10,7 +10,10 @@ import {
   FitWidthIcon,
   FlipHorizontalIcon,
   FlipVerticalIcon,
+  FolderOpenIcon,
   FullscreenIcon,
+  HeartFilledIcon,
+  HeartIcon,
   InfoIcon,
   RotateLeftIcon,
   RotateRightIcon,
@@ -41,7 +44,17 @@ function fileNameFromPath(path: string): string {
 }
 
 export function ImageViewer() {
-  const { viewerPath, viewerSiblings, closeImageViewer, navigateViewer } = useAppStore();
+  const {
+    viewerPath,
+    viewerSiblings,
+    closeImageViewer,
+    navigateViewer,
+    libraryItems,
+    toggleFavorite,
+    revealItemInExplorer,
+  } = useAppStore();
+
+  const libraryItem = viewerPath ? libraryItems.find((i) => i.path === viewerPath) ?? null : null;
 
   const stageRef = useRef<HTMLDivElement | null>(null);
   const imgRef = useRef<HTMLImageElement | null>(null);
@@ -310,12 +323,30 @@ export function ImageViewer() {
           event.preventDefault();
           setShowInfo((prev) => !prev);
           break;
+        case "l":
+        case "L":
+          if (libraryItem) {
+            event.preventDefault();
+            void toggleFavorite(libraryItem);
+          }
+          break;
       }
     };
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [viewerPath, isFullscreen, hasPrev, hasNext, navigateViewer, zoomBy, toggleFullscreen, handleClose]);
+  }, [
+    viewerPath,
+    isFullscreen,
+    hasPrev,
+    hasNext,
+    navigateViewer,
+    zoomBy,
+    toggleFullscreen,
+    handleClose,
+    libraryItem,
+    toggleFavorite,
+  ]);
 
   const handleWheel = (event: React.WheelEvent<HTMLDivElement>) => {
     if (!naturalSize) return;
@@ -412,6 +443,30 @@ export function ImageViewer() {
               {currentIndex + 1} / {viewerSiblings.length}
             </span>
           )}
+          {libraryItem && (
+            <Tooltip label={libraryItem.isFavorite ? "Remove from favorites (L)" : "Favorite (L)"}>
+              <button
+                type="button"
+                className="icon-btn"
+                style={libraryItem.isFavorite ? { color: "#e25555" } : undefined}
+                onClick={() => void toggleFavorite(libraryItem)}
+                aria-label="Toggle favorite"
+                aria-pressed={libraryItem.isFavorite}
+              >
+                {libraryItem.isFavorite ? <HeartFilledIcon size={17} /> : <HeartIcon size={17} />}
+              </button>
+            </Tooltip>
+          )}
+          <Tooltip label="Reveal in Explorer">
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={() => void revealItemInExplorer(viewerPath)}
+              aria-label="Reveal file in Explorer"
+            >
+              <FolderOpenIcon size={17} />
+            </button>
+          </Tooltip>
           <Tooltip label="Image info & histogram (I)">
             <button
               type="button"
