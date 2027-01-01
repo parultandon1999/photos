@@ -8,8 +8,11 @@ import {
   HeartIcon,
   ImageIcon,
   LayersIcon,
+  PrintIcon,
   TrashIcon,
+  WallpaperIcon,
 } from "@/components/Icons";
+import { copyImageToClipboard, printImage, setAsWallpaper } from "@/services/tauriClient";
 import { useAppStore } from "@/stores/appStore";
 import { MediaItem } from "@/types";
 
@@ -42,6 +45,7 @@ export function useItemActions(options: UseItemActionsOptions = {}) {
     renameItemFile,
     trashItemFile,
     openFromLibraryList,
+    showToast,
   } = useAppStore();
 
   const [menu, setMenu] = useState<MenuState | null>(null);
@@ -91,6 +95,35 @@ export function useItemActions(options: UseItemActionsOptions = {}) {
 
       list.push(
         {
+          id: "copy-img",
+          label: "Copy image",
+          icon: <CopyIcon size={15} />,
+          dividerBefore: true,
+          onClick: () => {
+            copyImageToClipboard(item.path)
+              .then(() => showToast("Copied image to clipboard"))
+              .catch((err) => showToast(String(err)));
+          },
+        },
+        {
+          id: "wallpaper",
+          label: "Set as desktop wallpaper",
+          icon: <WallpaperIcon size={15} />,
+          onClick: () => {
+            setAsWallpaper(item.path)
+              .then(() => showToast("Updated desktop wallpaper"))
+              .catch((err) => showToast(String(err)));
+          },
+        },
+        {
+          id: "print",
+          label: "Print…",
+          icon: <PrintIcon size={15} />,
+          onClick: () => {
+            printImage(item.path).catch((err) => showToast(String(err)));
+          },
+        },
+        {
           id: "rename",
           label: "Rename…",
           icon: <EditIcon size={15} />,
@@ -127,6 +160,7 @@ export function useItemActions(options: UseItemActionsOptions = {}) {
       options,
       removeFromAlbum,
       revealItemInExplorer,
+      showToast,
       toggleFavorite,
     ]
   );

@@ -1,11 +1,13 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   ArrowLeftIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   CompareIcon,
+  CopyIcon,
   ExitFullscreenIcon,
+  FilmstripIcon,
   FitHeightIcon,
   FitScreenIcon,
   FitWidthIcon,
@@ -18,9 +20,11 @@ import {
   InfoIcon,
   PauseIcon,
   PlayIcon,
+  PrintIcon,
   RotateLeftIcon,
   RotateRightIcon,
   SlidersIcon,
+  WallpaperIcon,
   WarningIcon,
   ZoomInIcon,
   ZoomOutIcon,
@@ -29,14 +33,18 @@ import { Tooltip } from "@/components/Tooltip";
 import { CompareOverlay } from "@/features/comparison/CompareOverlay";
 import { EditorPanel, computeRecipeCssFilter } from "@/features/editor/EditorPanel";
 import { MetadataPanel } from "@/features/metadata/MetadataPanel";
+import { FilmstripBar } from "@/features/viewer/FilmstripBar";
 import {
+  copyImageToClipboard,
   decodeImageToBlobUrl,
   getImageHistogram,
   inspectImage,
   isTauriEnvironment,
   loadEditRecipe,
+  printImage,
   resetEditRecipe,
   saveEditRecipe,
+  setAsWallpaper,
 } from "@/services/tauriClient";
 import { useAppStore } from "@/stores/appStore";
 import {
@@ -93,8 +101,17 @@ export function ImageViewer() {
 
   const [showInfo, setShowInfo] = useState(false);
   const [showEditor, setShowEditor] = useState(false);
+  const [showFilmstrip, setShowFilmstrip] = useState(true);
   const [compareOpen, setCompareOpen] = useState(false);
   const [slideshowActive, setSlideshowActive] = useState(false);
+
+  const libraryByPath = useMemo(() => {
+    const map = new Map<string, (typeof libraryItems)[number]>();
+    for (const item of libraryItems) {
+      map.set(item.path, item);
+    }
+    return map;
+  }, [libraryItems]);
 
   const [histogram, setHistogram] = useState<HistogramData | null>(null);
   const [histogramLoading, setHistogramLoading] = useState(false);
@@ -609,17 +626,70 @@ export function ImageViewer() {
             </span>
           )}
           {viewerSiblings.length > 1 && (
-            <Tooltip label={slideshowActive ? "Pause slideshow (Space)" : "Slideshow (Space)"}>
-              <button
-                type="button"
-                className={cn("icon-btn", slideshowActive && "icon-btn--active")}
-                onClick={() => setSlideshowActive((prev) => !prev)}
-                aria-label="Toggle slideshow"
-              >
-                {slideshowActive ? <PauseIcon size={15} /> : <PlayIcon size={15} />}
-              </button>
-            </Tooltip>
+            <>
+              <Tooltip label={showFilmstrip ? "Hide filmstrip" : "Show filmstrip"}>
+                <button
+                  type="button"
+                  className={cn("icon-btn", showFilmstrip && "icon-btn--active")}
+                  onClick={() => setShowFilmstrip((prev) => !prev)}
+                  aria-label="Toggle filmstrip"
+                  aria-pressed={showFilmstrip}
+                >
+                  <FilmstripIcon size={16} />
+                </button>
+              </Tooltip>
+              <Tooltip label={slideshowActive ? "Pause slideshow (Space)" : "Slideshow (Space)"}>
+                <button
+                  type="button"
+                  className={cn("icon-btn", slideshowActive && "icon-btn--active")}
+                  onClick={() => setSlideshowActive((prev) => !prev)}
+                  aria-label="Toggle slideshow"
+                >
+                  {slideshowActive ? <PauseIcon size={15} /> : <PlayIcon size={15} />}
+                </button>
+              </Tooltip>
+            </>
           )}
+          <Tooltip label="Copy image">
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={() => {
+                copyImageToClipboard(viewerPath)
+                  .then(() => showToast("Copied image to clipboard"))
+                  .catch((err) => showToast(String(err)));
+              }}
+              aria-label="Copy image to clipboard"
+            >
+              <CopyIcon size={15} />
+            </button>
+          </Tooltip>
+          <Tooltip label="Set as desktop wallpaper">
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={() => {
+                setAsWallpaper(viewerPath)
+                  .then(() => showToast("Updated desktop wallpaper"))
+                  .catch((err) => showToast(String(err)));
+              }}
+              aria-label="Set as wallpaper"
+            >
+              <WallpaperIcon size={15} />
+            </button>
+          </Tooltip>
+          <Tooltip label="Print">
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={() => {
+                printImage(viewerPath).catch((err) => showToast(String(err)));
+              }}
+              aria-label="Print image"
+            >
+              <PrintIcon size={15} />
+            </button>
+          </Tooltip>
           <Tooltip label="Compare side by side">
             <button
               type="button"
@@ -921,6 +991,15 @@ export function ImageViewer() {
           />
         )}
       </div>
+
+      {showFilmstrip && !isFullscreen && viewerSiblings.length > 1 && (
+        <FilmstripBar
+          siblings={viewerSiblings}
+          currentIndex={currentIndex}
+          libraryByPath={libraryByPath}
+          onSelectIndex={goToViewerIndex}
+        />
+      )}
 
       {compareOpen && (
         <CompareOverlay

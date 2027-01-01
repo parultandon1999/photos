@@ -92,10 +92,10 @@ pub fn format_catalog() -> Vec<FormatDescriptor> {
         desc(FormatId::Tiff, "TIFF", "image/tiff", &["tif", "tiff"], FormatCategory::Standard, SupportStatus::Supported, "Pure-Rust decoder via image-rs"),
         // Modern
         desc(FormatId::Qoi, "QOI", "image/qoi", &["qoi"], FormatCategory::Modern, SupportStatus::Supported, "Pure-Rust decoder via image-rs"),
-        desc(FormatId::Avif, "AVIF", "image/avif", &["avif"], FormatCategory::Modern, SupportStatus::RequiresExternalCodec, "Requires libdav1d / CMake toolchain"),
-        desc(FormatId::Heic, "HEIC", "image/heic", &["heic"], FormatCategory::Modern, SupportStatus::RequiresExternalCodec, "Requires libheif / platform codec (patent-encumbered)"),
-        desc(FormatId::Heif, "HEIF", "image/heif", &["heif", "hif"], FormatCategory::Modern, SupportStatus::RequiresExternalCodec, "Requires libheif / platform codec"),
-        desc(FormatId::Jxl, "JPEG XL", "image/jxl", &["jxl"], FormatCategory::Modern, SupportStatus::RequiresExternalCodec, "Requires jxl-oxide integration or libjxl"),
+        desc(FormatId::Avif, "AVIF", "image/avif", &["avif"], FormatCategory::Modern, SupportStatus::Supported, "Decoded via Windows WIC (AV1 extension)"),
+        desc(FormatId::Heic, "HEIC", "image/heic", &["heic"], FormatCategory::Modern, SupportStatus::Supported, "Decoded via Windows WIC (HEIF extension)"),
+        desc(FormatId::Heif, "HEIF", "image/heif", &["heif", "hif"], FormatCategory::Modern, SupportStatus::Supported, "Decoded via Windows WIC (HEIF extension)"),
+        desc(FormatId::Jxl, "JPEG XL", "image/jxl", &["jxl"], FormatCategory::Modern, SupportStatus::Supported, "Pure-Rust decoder via jxl-oxide"),
         // Professional
         desc(FormatId::Exr, "OpenEXR", "image/aces", &["exr"], FormatCategory::Professional, SupportStatus::Supported, "Pure-Rust HDR decoder via image-rs"),
         desc(FormatId::Hdr, "Radiance HDR", "image/vnd.radiance", &["hdr", "pic"], FormatCategory::Professional, SupportStatus::Supported, "Pure-Rust HDR decoder via image-rs"),
@@ -104,18 +104,18 @@ pub fn format_catalog() -> Vec<FormatDescriptor> {
         desc(FormatId::Dds, "DDS", "image/vnd.ms-dds", &["dds"], FormatCategory::Professional, SupportStatus::Supported, "Pure-Rust decoder via image-rs"),
         desc(FormatId::Pnm, "PNM", "image/x-portable-anymap", &["pnm", "pbm", "pgm", "ppm"], FormatCategory::Professional, SupportStatus::Supported, "Pure-Rust decoder via image-rs"),
         desc(FormatId::Psd, "PSD", "image/vnd.adobe.photoshop", &["psd"], FormatCategory::Professional, SupportStatus::RequiresExternalCodec, "Dedicated PSD compositor planned"),
-        desc(FormatId::Cur, "CUR", "image/x-win-bitmap", &["cur"], FormatCategory::Professional, SupportStatus::RequiresExternalCodec, "Windows cursor variant decoder planned"),
-        // Camera RAW
-        desc(FormatId::Cr2, "Canon RAW (CR2)", "image/x-canon-cr2", &["cr2"], FormatCategory::Raw, SupportStatus::RequiresExternalCodec, "Requires LibRaw / rawler decoder"),
-        desc(FormatId::Cr3, "Canon RAW (CR3)", "image/x-canon-cr3", &["cr3"], FormatCategory::Raw, SupportStatus::RequiresExternalCodec, "Requires LibRaw / rawler decoder"),
-        desc(FormatId::Nef, "Nikon RAW (NEF)", "image/x-nikon-nef", &["nef"], FormatCategory::Raw, SupportStatus::RequiresExternalCodec, "Requires LibRaw / rawler decoder"),
-        desc(FormatId::Nrw, "Nikon RAW (NRW)", "image/x-nikon-nrw", &["nrw"], FormatCategory::Raw, SupportStatus::RequiresExternalCodec, "Requires LibRaw / rawler decoder"),
-        desc(FormatId::Arw, "Sony RAW (ARW)", "image/x-sony-arw", &["arw"], FormatCategory::Raw, SupportStatus::RequiresExternalCodec, "Requires LibRaw / rawler decoder"),
-        desc(FormatId::Dng, "Adobe DNG", "image/x-adobe-dng", &["dng"], FormatCategory::Raw, SupportStatus::RequiresExternalCodec, "Requires LibRaw / rawler decoder"),
-        desc(FormatId::Raf, "Fujifilm RAW (RAF)", "image/x-fuji-raf", &["raf"], FormatCategory::Raw, SupportStatus::RequiresExternalCodec, "Requires LibRaw / rawler decoder"),
-        desc(FormatId::Orf, "Olympus RAW (ORF)", "image/x-olympus-orf", &["orf"], FormatCategory::Raw, SupportStatus::RequiresExternalCodec, "Requires LibRaw / rawler decoder"),
-        desc(FormatId::Rw2, "Panasonic RAW (RW2)", "image/x-panasonic-rw2", &["rw2"], FormatCategory::Raw, SupportStatus::RequiresExternalCodec, "Requires LibRaw / rawler decoder"),
-        desc(FormatId::Pef, "Pentax RAW (PEF)", "image/x-pentax-pef", &["pef"], FormatCategory::Raw, SupportStatus::RequiresExternalCodec, "Requires LibRaw / rawler decoder"),
+        desc(FormatId::Cur, "CUR", "image/x-win-bitmap", &["cur"], FormatCategory::Professional, SupportStatus::Supported, "Decoded via Windows WIC"),
+        // Camera RAW — Windows WIC Raw Image Extension + pure-Rust embedded JPEG preview fallback
+        desc(FormatId::Cr2, "Canon RAW (CR2)", "image/x-canon-cr2", &["cr2"], FormatCategory::Raw, SupportStatus::Supported, "WIC RAW codec or embedded JPEG preview"),
+        desc(FormatId::Cr3, "Canon RAW (CR3)", "image/x-canon-cr3", &["cr3"], FormatCategory::Raw, SupportStatus::Supported, "WIC RAW codec or embedded JPEG preview"),
+        desc(FormatId::Nef, "Nikon RAW (NEF)", "image/x-nikon-nef", &["nef"], FormatCategory::Raw, SupportStatus::Supported, "WIC RAW codec or embedded JPEG preview"),
+        desc(FormatId::Nrw, "Nikon RAW (NRW)", "image/x-nikon-nrw", &["nrw"], FormatCategory::Raw, SupportStatus::Supported, "WIC RAW codec or embedded JPEG preview"),
+        desc(FormatId::Arw, "Sony RAW (ARW)", "image/x-sony-arw", &["arw"], FormatCategory::Raw, SupportStatus::Supported, "WIC RAW codec or embedded JPEG preview"),
+        desc(FormatId::Dng, "Adobe DNG", "image/x-adobe-dng", &["dng"], FormatCategory::Raw, SupportStatus::Supported, "WIC RAW codec or embedded JPEG preview"),
+        desc(FormatId::Raf, "Fujifilm RAW (RAF)", "image/x-fuji-raf", &["raf"], FormatCategory::Raw, SupportStatus::Supported, "WIC RAW codec or embedded JPEG preview"),
+        desc(FormatId::Orf, "Olympus RAW (ORF)", "image/x-olympus-orf", &["orf"], FormatCategory::Raw, SupportStatus::Supported, "WIC RAW codec or embedded JPEG preview"),
+        desc(FormatId::Rw2, "Panasonic RAW (RW2)", "image/x-panasonic-rw2", &["rw2"], FormatCategory::Raw, SupportStatus::Supported, "WIC RAW codec or embedded JPEG preview"),
+        desc(FormatId::Pef, "Pentax RAW (PEF)", "image/x-pentax-pef", &["pef"], FormatCategory::Raw, SupportStatus::Supported, "WIC RAW codec or embedded JPEG preview"),
         // Vector
         desc(FormatId::Svg, "SVG", "image/svg+xml", &["svg", "svgz"], FormatCategory::Vector, SupportStatus::Supported, "Pure-Rust vector renderer via resvg"),
         desc(FormatId::Eps, "EPS", "application/postscript", &["eps"], FormatCategory::Vector, SupportStatus::RequiresExternalCodec, "Requires PostScript interpreter (e.g. Ghostscript)"),
@@ -358,11 +358,11 @@ mod tests {
     }
 
     #[test]
-    fn detects_avif_and_marks_external_codec_required() {
+    fn detects_avif_and_routes_to_wic_decoder() {
         let avif_magic = b"\x00\x00\x00\x20ftypavif\x00\x00\x00\x00";
         let result = detect_from_bytes(avif_magic, "avif");
         assert_eq!(result.descriptor.id, FormatId::Avif);
-        assert_eq!(result.descriptor.status, SupportStatus::RequiresExternalCodec);
+        assert_eq!(result.descriptor.status, SupportStatus::Supported);
     }
 
     #[test]

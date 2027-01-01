@@ -46,6 +46,19 @@
   min-width: 0;
 }
 
+.viewer-topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  max-width: 68%;
+}
+
+.viewer-topbar-right::-webkit-scrollbar {
+  display: none;
+}
+
 .viewer-filename {
   max-width: 100%;
   min-width: 0;

@@ -160,6 +160,63 @@ impl ImageDecoder for SvgDecoder {
     }
 }
 
+pub struct JxlDecoder;
+
+impl ImageDecoder for JxlDecoder {
+    fn supports(&self, format: FormatId) -> bool {
+        format == FormatId::Jxl
+    }
+
+    fn decode(&self, path: &Path, _format: FormatId, _max_dim: Option<u32>) -> Result<DynamicImage, DecodeError> {
+        crate::image_engine::jxl_decoder::decode_jxl(path)
+    }
+}
+
+pub struct WicAndRawDecoder;
+
+impl WicAndRawDecoder {
+    fn is_raw(format: FormatId) -> bool {
+        matches!(
+            format,
+            FormatId::Cr2
+                | FormatId::Cr3
+                | FormatId::Nef
+                | FormatId::Nrw
+                | FormatId::Arw
+                | FormatId::Dng
+                | FormatId::Raf
+                | FormatId::Orf
+                | FormatId::Rw2
+                | FormatId::Pef
+        )
+    }
+}
+
+impl ImageDecoder for WicAndRawDecoder {
+    fn supports(&self, format: FormatId) -> bool {
+        matches!(
+            format,
+            FormatId::Avif | FormatId::Heic | FormatId::Heif | FormatId::Cur
+        ) || Self::is_raw(format)
+    }
+
+    fn decode(&self, path: &Path, format: FormatId, _max_dim: Option<u32>) -> Result<DynamicImage, DecodeError> {
+        // Try native Windows WIC codec first (full quality if HEIF/AV1/RAW extension is installed).
+        match crate::image_engine::wic_decoder::decode_with_wic(path) {
+            Ok(img) => Ok(img),
+            Err(wic_err) => {
+                // For Camera RAW files, fall back to pure-Rust embedded JPEG preview extraction
+                // so photos still render crisply even without Microsoft's Raw Image Extension.
+                if Self::is_raw(format) {
+                    crate::image_engine::raw_preview::extract_raw_embedded_jpeg(path)
+                } else {
+                    Err(wic_err)
+                }
+            }
+        }
+    }
+}
+
 pub struct DecoderRegistry {
     decoders: Vec<Box<dyn ImageDecoder>>,
 }
@@ -167,7 +224,12 @@ pub struct DecoderRegistry {
 impl Default for DecoderRegistry {
     fn default() -> Self {
         Self {
-            decoders: vec![Box::new(RasterDecoder), Box::new(SvgDecoder)],
+            decoders: vec![
+                Box::new(RasterDecoder),
+                Box::new(SvgDecoder),
+                Box::new(JxlDecoder),
+                Box::new(WicAndRawDecoder),
+            ],
         }
     }
 }

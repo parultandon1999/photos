@@ -3,6 +3,9 @@
 pub mod decoder;
 pub mod editor;
 pub mod formats;
+pub mod jxl_decoder;
+pub mod raw_preview;
+pub mod wic_decoder;
 
 use decoder::{
     apply_exif_orientation, compute_histogram, describe_color, downscale_if_needed,
@@ -37,6 +40,52 @@ pub fn probe_image_meta(
             bit_depth: 8,
             has_alpha: true,
         });
+    }
+
+    if detected.descriptor.id == FormatId::Jxl {
+        let (mut w, mut h) = jxl_decoder::probe_jxl_dimensions(path)?;
+        if matches!(orientation.unwrap_or(1), 5 | 6 | 7 | 8) {
+            std::mem::swap(&mut w, &mut h);
+        }
+        return Some(DecodedImageMeta {
+            width: w,
+            height: h,
+            color_space: "RGBA".to_string(),
+            bit_depth: 8,
+            has_alpha: true,
+        });
+    }
+
+    if matches!(
+        detected.descriptor.id,
+        FormatId::Avif
+            | FormatId::Heic
+            | FormatId::Heif
+            | FormatId::Cur
+            | FormatId::Cr2
+            | FormatId::Cr3
+            | FormatId::Nef
+            | FormatId::Nrw
+            | FormatId::Arw
+            | FormatId::Dng
+            | FormatId::Raf
+            | FormatId::Orf
+            | FormatId::Rw2
+            | FormatId::Pef
+    ) {
+        if let Some((mut w, mut h)) = wic_decoder::probe_wic_dimensions(path) {
+            if matches!(orientation.unwrap_or(1), 5 | 6 | 7 | 8) {
+                std::mem::swap(&mut w, &mut h);
+            }
+            return Some(DecodedImageMeta {
+                width: w,
+                height: h,
+                color_space: "RGBA (WIC)".to_string(),
+                bit_depth: 8,
+                has_alpha: false,
+            });
+        }
+        return None;
     }
 
     let reader = ImageReader::open(path).ok()?.with_guessed_format().ok()?;

@@ -2,7 +2,8 @@ use serde::Serialize;
 
 pub const SUPPORTED_EXTENSIONS: &[&str] = &[
     "jpg", "jpeg", "jpe", "png", "apng", "webp", "gif", "bmp", "dib", "tif", "tiff", "qoi", "ico",
-    "tga", "targa", "dds", "hdr", "exr", "pnm", "pbm", "pgm", "ppm", "svg",
+    "cur", "tga", "targa", "dds", "hdr", "exr", "pnm", "pbm", "pgm", "ppm", "svg", "jxl", "avif",
+    "heic", "heif", "hif", "cr2", "cr3", "nef", "nrw", "arw", "dng", "raf", "orf", "rw2", "pef",
 ];
 
 #[derive(Debug, Clone, Serialize)]

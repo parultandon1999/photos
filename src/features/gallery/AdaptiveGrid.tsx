@@ -21,9 +21,12 @@ interface LayoutTile {
 
 interface LayoutRow {
   key: string;
+  top: number;
   height: number;
   tiles: LayoutTile[];
 }
+
+const OVERSCAN_PX = 650;
 
 function aspectRatioOf(item: MediaItem): number {
   if (item.aspectRatio && item.aspectRatio > 0.2 && item.aspectRatio < 5) {
@@ -35,18 +38,31 @@ function aspectRatioOf(item: MediaItem): number {
   return 1.33;
 }
 
-/** Justified-row adaptive layout preserving natural aspect ratios just like the reference UI. */
+function findScrollParent(node: HTMLElement | null): HTMLElement | null {
+  let curr = node?.parentElement ?? null;
+  while (curr) {
+    const overflowY = getComputedStyle(curr).overflowY;
+    if (overflowY === "auto" || overflowY === "scroll") {
+      return curr;
+    }
+    curr = curr.parentElement;
+  }
+  return null;
+}
+
+/** Justified-row adaptive layout with precomputed vertical offsets for true DOM virtualization. */
 function buildJustifiedRows(
   items: MediaItem[],
   containerWidth: number,
   targetHeight: number,
   gap: number
-): LayoutRow[] {
-  if (containerWidth <= 0 || items.length === 0) return [];
+): { rows: LayoutRow[]; totalHeight: number } {
+  if (containerWidth <= 0 || items.length === 0) return { rows: [], totalHeight: 0 };
 
   const rows: LayoutRow[] = [];
   let currentRow: MediaItem[] = [];
   let ratioSum = 0;
+  let runningTop = 0;
 
   const flushRow = (isLast: boolean) => {
     if (currentRow.length === 0) return;
@@ -60,10 +76,11 @@ function buildJustifiedRows(
       rowHeight = Math.max(targetHeight * 0.65, Math.min(rowHeight, targetHeight * 1.55));
     }
 
+    const roundedH = Math.round(rowHeight);
     const tiles: LayoutTile[] = currentRow.map((item) => ({
       item,
       width: Math.max(48, Math.floor(aspectRatioOf(item) * rowHeight)),
-      height: Math.round(rowHeight),
+      height: roundedH,
     }));
 
     if (!isLast && tiles.length > 0) {
@@ -76,10 +93,12 @@ function buildJustifiedRows(
 
     rows.push({
       key: `${currentRow[0].id}-${rows.length}`,
-      height: Math.round(rowHeight),
+      top: runningTop,
+      height: roundedH,
       tiles,
     });
 
+    runningTop += roundedH + gap;
     currentRow = [];
     ratioSum = 0;
   };
@@ -97,7 +116,8 @@ function buildJustifiedRows(
   }
 
   flushRow(true);
-  return rows;
+  const totalHeight = rows.length > 0 ? runningTop - gap : 0;
+  return { rows, totalHeight };
 }
 
 export function AdaptiveGrid({
@@ -110,6 +130,10 @@ export function AdaptiveGrid({
 }: AdaptiveGridProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [width, setWidth] = useState(0);
+  const [visibleRange, setVisibleRange] = useState<{ start: number; end: number }>({
+    start: -OVERSCAN_PX,
+    end: 1800,
+  });
 
   useEffect(() => {
     const el = containerRef.current;
@@ -126,15 +150,95 @@ export function AdaptiveGrid({
     return () => observer.disconnect();
   }, []);
 
-  const rows = useMemo(
+  const { rows, totalHeight } = useMemo(
     () => buildJustifiedRows(items, width, targetRowHeight, gap),
     [items, width, targetRowHeight, gap]
   );
 
+  // Track visible window relative to the scroll container (.workspace) using rAF throttling
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const scrollEl = findScrollParent(el) ?? window;
+    let rafId: number | null = null;
+
+    const update = () => {
+      rafId = null;
+      const node = containerRef.current;
+      if (!node) return;
+      const rect = node.getBoundingClientRect();
+      const viewportH =
+        scrollEl instanceof HTMLElement ? scrollEl.clientHeight : window.innerHeight;
+      const parentTop = scrollEl instanceof HTMLElement ? scrollEl.getBoundingClientRect().top : 0;
+
+      const start = parentTop - rect.top - OVERSCAN_PX;
+      const end = parentTop + viewportH - rect.top + OVERSCAN_PX;
+
+      setVisibleRange((prev) =>
+        Math.abs(prev.start - start) < 40 && Math.abs(prev.end - end) < 40 ? prev : { start, end }
+      );
+    };
+
+    const onScrollOrResize = () => {
+      if (rafId !== null) return;
+      rafId = window.requestAnimationFrame(update);
+    };
+
+    update();
+    scrollEl.addEventListener("scroll", onScrollOrResize, { passive: true });
+    window.addEventListener("resize", onScrollOrResize, { passive: true });
+    return () => {
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      scrollEl.removeEventListener("scroll", onScrollOrResize);
+      window.removeEventListener("resize", onScrollOrResize);
+    };
+  }, [totalHeight, width]);
+
+  // Binary search / slice visible rows only — keeps DOM flat even at 50,000+ photos
+  const visibleRows = useMemo(() => {
+    if (rows.length <= 16) return rows;
+    const startIdx = (() => {
+      let lo = 0;
+      let hi = rows.length - 1;
+      let ans = 0;
+      while (lo <= hi) {
+        const mid = (lo + hi) >> 1;
+        if (rows[mid].top + rows[mid].height >= visibleRange.start) {
+          ans = mid;
+          hi = mid - 1;
+        } else {
+          lo = mid + 1;
+        }
+      }
+      return ans;
+    })();
+
+    const out: LayoutRow[] = [];
+    for (let i = startIdx; i < rows.length; i++) {
+      if (rows[i].top > visibleRange.end) break;
+      out.push(rows[i]);
+    }
+    return out;
+  }, [rows, visibleRange]);
+
   return (
-    <div ref={containerRef} className="adaptive-grid">
-      {rows.map((row) => (
-        <div key={row.key} className="adaptive-row" style={{ height: row.height }}>
+    <div
+      ref={containerRef}
+      className="adaptive-grid"
+      style={{ position: "relative", height: totalHeight, width: "100%" }}
+    >
+      {visibleRows.map((row) => (
+        <div
+          key={row.key}
+          className="adaptive-row"
+          style={{
+            position: "absolute",
+            top: row.top,
+            left: 0,
+            right: 0,
+            height: row.height,
+          }}
+        >
           {row.tiles.map(({ item, width: tileW, height: tileH }) => (
             <div
               key={item.id}

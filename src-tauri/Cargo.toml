@@ -27,6 +27,15 @@ walkdir = "2"
 sha2 = "0.11"
 notify = "9"
 trash = "5"
+jxl-oxide = "0.12"
+arboard = "3"
 
 [target.'cfg(windows)'.dependencies]
 winreg = "0.56"
+windows = { version = "0.62", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Imaging",
+    "Win32_System_Com",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_UI_Shell",
+] }

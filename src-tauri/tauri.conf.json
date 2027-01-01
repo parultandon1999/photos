@@ -122,6 +122,36 @@
         "name": "SVG Vector Image",
         "mimeType": "image/svg+xml",
         "role": "Viewer"
+      },
+      {
+        "ext": ["jxl"],
+        "name": "JPEG XL Image",
+        "mimeType": "image/jxl",
+        "role": "Viewer"
+      },
+      {
+        "ext": ["avif"],
+        "name": "AVIF Image",
+        "mimeType": "image/avif",
+        "role": "Viewer"
+      },
+      {
+        "ext": ["heic", "heif", "hif"],
+        "name": "HEIC/HEIF Image",
+        "mimeType": "image/heic",
+        "role": "Viewer"
+      },
+      {
+        "ext": ["cur"],
+        "name": "Windows Cursor",
+        "mimeType": "image/x-win-bitmap",
+        "role": "Viewer"
+      },
+      {
+        "ext": ["cr2", "cr3", "nef", "nrw", "arw", "dng", "raf", "orf", "rw2", "pef"],
+        "name": "Camera RAW Image",
+        "mimeType": "image/x-raw",
+        "role": "Viewer"
       }
     ],
     "windows": {

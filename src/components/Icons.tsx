@@ -546,3 +546,36 @@ export function DuplicateIcon({ size = 16, className }: IconProps) {
     </svg>
   );
 }
+
+/* High-impact actions: Filmstrip, Wallpaper, Print */
+export function FilmstripIcon({ size = 16, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <rect x="3" y="5" width="18" height="14" rx="2" />
+      <path d="M3 15h18" />
+      <path d="M8.5 15v4" />
+      <path d="M15.5 15v4" />
+    </svg>
+  );
+}
+
+export function WallpaperIcon({ size = 15, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <rect x="3" y="4.5" width="18" height="12" rx="1.8" />
+      <path d="M8.5 19.5h7" />
+      <path d="M12 16.5v3" />
+      <path d="m6.5 14 3.2-3.4 2.6 2.5 2.4-2.2 2.8 3.1" />
+    </svg>
+  );
+}
+
+export function PrintIcon({ size = 15, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <path d="M7 8V4h10v4" />
+      <rect x="4" y="8" width="16" height="8" rx="1.8" />
+      <rect x="7" y="13.5" width="10" height="6.5" rx="0.8" fill="var(--bg-elevated)" />
+    </svg>
+  );
+}

@@ -72,6 +72,9 @@ pub fn run() {
             commands::system_commands::register_windows_integration,
             commands::system_commands::unregister_windows_integration,
             commands::system_commands::open_windows_default_apps,
+            commands::system_commands::copy_image_to_clipboard,
+            commands::system_commands::set_as_wallpaper,
+            commands::system_commands::print_image,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Photos application");

@@ -103,6 +103,22 @@ export async function pickImageFile(): Promise<string | null> {
           "pgm",
           "ppm",
           "svg",
+          "jxl",
+          "avif",
+          "heic",
+          "heif",
+          "hif",
+          "cur",
+          "cr2",
+          "cr3",
+          "nef",
+          "nrw",
+          "arw",
+          "dng",
+          "raf",
+          "orf",
+          "rw2",
+          "pef",
         ],
       },
       {
@@ -325,4 +341,16 @@ export async function unregisterWindowsIntegration(): Promise<WindowsIntegration
 
 export async function openWindowsDefaultApps(): Promise<void> {
   return invoke<void>("open_windows_default_apps");
+}
+
+export async function copyImageToClipboard(path: string): Promise<void> {
+  return invoke<void>("copy_image_to_clipboard", { path });
+}
+
+export async function setAsWallpaper(path: string): Promise<void> {
+  return invoke<void>("set_as_wallpaper", { path });
+}
+
+export async function printImage(path: string): Promise<void> {
+  return invoke<void>("print_image", { path });
 }

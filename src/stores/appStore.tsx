@@ -205,7 +205,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
           formatFilter: formatFilter !== "all" ? formatFilter : undefined,
           sortField,
           sortDirection,
-          limit: 5000,
+          limit: 20000,
           offset: 0,
         }),
         listLibraryFolders(),
