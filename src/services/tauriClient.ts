@@ -489,3 +489,12 @@ export async function pickOnnxModelFile(): Promise<string | null> {
   });
   return typeof selected === "string" ? selected : null;
 }
+
+export async function setWindowTheme(dark: boolean): Promise<void> {
+  if (!isTauriEnvironment()) return;
+  try {
+    await invoke("set_window_theme", { dark });
+  } catch {
+    // Non-fatal on older Windows builds
+  }
+}

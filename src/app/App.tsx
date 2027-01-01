@@ -146,7 +146,7 @@ function WorkspaceRouter() {
   return (
     <div className="app-shell">
       <LaunchSplash ready={settingsReady} />
-      <TitleBar />
+      <TitleBar onOpenCommand={() => setCommandOpen(true)} />
       <Sidebar onOpenCommand={() => setCommandOpen(true)} />
       <main className="workspace">
         <ErrorBoundary>{renderView()}</ErrorBoundary>

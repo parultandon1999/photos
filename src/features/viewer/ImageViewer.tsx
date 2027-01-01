@@ -361,7 +361,7 @@ export function ImageViewer() {
   }, [clearPrefetchCache]);
 
   useEffect(() => {
-    if (!showInfo || !viewerPath || !inspection || inspection.decodeError || histogram) return;
+    if (!(showInfo || showEditor) || !viewerPath || !inspection || inspection.decodeError || histogram) return;
     let cancelled = false;
     setHistogramLoading(true);
     getImageHistogram(viewerPath, inspection.exif.orientation)
@@ -377,7 +377,7 @@ export function ImageViewer() {
     return () => {
       cancelled = true;
     };
-  }, [showInfo, viewerPath, inspection, histogram]);
+  }, [showInfo, showEditor, viewerPath, inspection, histogram]);
 
   const computeFitScale = useCallback(
     (mode: FitMode, rot: number): number => {
@@ -1131,12 +1131,14 @@ export function ImageViewer() {
             <>
               {peekingOriginal && <div className="peek-badge">Showing Original (\)</div>}
               <img
+                key={viewerPath}
                 ref={imgRef}
                 src={peekingOriginal ? imageUrl : (editedPreviewUrl ?? imageUrl)}
                 alt={displayName}
                 draggable={false}
                 className={cn(
                   "viewer-image",
+                  "viewer-image--fade",
                   !isPanning && "viewer-image--smooth",
                   (inspection?.image?.hasAlpha || Boolean(editedPreviewUrl)) && "viewer-image--alpha"
                 )}
@@ -1304,6 +1306,8 @@ export function ImageViewer() {
             sourcePath={viewerPath}
             fileName={displayName}
             orientation={inspection?.exif.orientation ?? null}
+            previewUrl={editedPreviewUrl ?? imageUrl}
+            histogram={histogram}
             recipe={{ ...recipe, rotation, flipH: flipX, flipV: flipY }}
             canUndo={undoStack.length > 0}
             canRedo={redoStack.length > 0}
@@ -1313,6 +1317,7 @@ export function ImageViewer() {
             onReset={handleResetRecipe}
             onSaveRecipe={libraryItem ? handleSaveRecipe : undefined}
             onToast={showToast}
+            onPeekChange={setPeekingOriginal}
             imageAspect={naturalSize && naturalSize.h > 0 ? naturalSize.w / naturalSize.h : 1.5}
             cropMode={cropMode}
             onToggleCropMode={() => {

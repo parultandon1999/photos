@@ -29,6 +29,9 @@ pub fn run() {
             let state = commands::library_commands::init_app_state(app.handle())
                 .map_err(|err| Box::new(std::io::Error::other(err)))?;
             app.manage(state);
+            if let Some(window) = app.get_webview_window("main") {
+                services::window_chrome::apply_window_chrome(&window, false);
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -91,6 +94,7 @@ pub fn run() {
             commands::pro_editor_commands::apply_brush_erase,
             commands::pro_editor_commands::apply_brush_blur,
             commands::pro_editor_commands::has_optional_onnx_model,
+            services::window_chrome::set_window_theme,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Photos application");

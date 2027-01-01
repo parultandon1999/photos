@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { setWindowTheme } from "@/services/tauriClient";
 import { DensityMode, ResolvedTheme, ThemeMode } from "@/types";
 
 function getSystemTheme(): ResolvedTheme {
@@ -17,6 +18,7 @@ export function useTheme(themeMode: ThemeMode, density: DensityMode, reducedMoti
     const apply = (resolved: ResolvedTheme) => {
       setResolvedTheme(resolved);
       document.documentElement.setAttribute("data-theme", resolved);
+      void setWindowTheme(resolved === "dark");
     };
 
     if (themeMode !== "system") {

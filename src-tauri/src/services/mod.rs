@@ -4,6 +4,7 @@ pub mod duplicates;
 pub mod indexer;
 pub mod video_thumb;
 pub mod watcher;
+pub mod window_chrome;
 pub mod windows_actions;
 pub mod windows_ai;
 pub mod windows_integration;

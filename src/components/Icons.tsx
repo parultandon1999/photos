@@ -609,3 +609,90 @@ export function TextScanIcon({ size = 16, className }: IconProps) {
     </svg>
   );
 }
+
+/* Pro Studio & Fluent UI bespoke icons */
+export function SparkleIcon({ size = 15, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <path d="M12 3.5c.6 4 2.4 5.8 6.5 6.5-4.1.7-5.9 2.5-6.5 6.5-.6-4-2.4-5.8-6.5-6.5 4.1-.7 5.9-2.5 6.5-6.5Z" />
+      <path d="M18.5 16c.2 1.3.7 1.8 2 2-1.3.2-1.8.7-2 2-.2-1.3-.7-1.8-2-2 1.3-.2 1.8-.7 2-2Z" />
+    </svg>
+  );
+}
+
+export function PaletteIcon({ size = 15, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <path d="M12 3.5a8.5 8.5 0 0 0 0 17c1.4 0 2.2-.9 2.2-2 0-.6-.2-1.1-.5-1.5-.3-.4-.4-.9-.1-1.4.3-.5.9-.7 1.5-.7h1.4a4 4 0 0 0 4-4c0-4.1-3.8-7.4-8.5-7.4Z" />
+      <circle cx="8.5" cy="9.5" r="1" fill="currentColor" stroke="none" />
+      <circle cx="12.5" cy="7.5" r="1" fill="currentColor" stroke="none" />
+      <circle cx="16" cy="10" r="1" fill="currentColor" stroke="none" />
+      <circle cx="7.8" cy="13.5" r="1" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
+export function ScissorsIcon({ size = 15, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <circle cx="6.5" cy="7" r="2.5" />
+      <circle cx="6.5" cy="17" r="2.5" />
+      <path d="M8.5 8.5 19.5 18" />
+      <path d="M8.5 15.5 19.5 6" />
+    </svg>
+  );
+}
+
+export function PenIcon({ size = 15, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <path d="M16.5 3.8a2.1 2.1 0 0 1 3 3L8.2 18.1l-4.2 1.1 1.1-4.2L16.5 3.8Z" />
+      <path d="m14.8 5.5 3.7 3.7" />
+    </svg>
+  );
+}
+
+export function ChevronDownIcon({ size = 14, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <path d="m6.5 9.5 5.5 5.5 5.5-5.5" />
+    </svg>
+  );
+}
+
+export function EyeIcon({ size = 15, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z" />
+      <circle cx="12" cy="12" r="2.6" />
+    </svg>
+  );
+}
+
+export function EraserIcon({ size = 15, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <path d="m7.5 20-4.2-4.2a2 2 0 0 1 0-2.8L12.8 3.5a2 2 0 0 1 2.8 0l4.9 4.9a2 2 0 0 1 0 2.8L12 20H7.5Z" />
+      <path d="m9.5 7 7.5 7.5" />
+      <path d="M12 20h8.5" />
+    </svg>
+  );
+}
+
+export function BlurDropIcon({ size = 15, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <path d="M12 3.5S6.5 10 6.5 14a5.5 5.5 0 0 0 11 0c0-4-5.5-10.5-5.5-10.5Z" />
+      <path d="M9.5 14.5a2.6 2.6 0 0 0 2.5 2.4" opacity="0.6" />
+    </svg>
+  );
+}
+
+export function ResetIcon({ size = 13, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3L4.5 9" />
+      <path d="M4.5 4.8V9h4.2" />
+    </svg>
+  );
+}
