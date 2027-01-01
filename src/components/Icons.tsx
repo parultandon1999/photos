@@ -400,3 +400,33 @@ export function FitHeightIcon({ size = 17, className }: IconProps) {
     </svg>
   );
 }
+
+/* Phase 3 — Library & Folders icons */
+export function RefreshIcon({ size = 16, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <path d="M20 12a8 8 0 1 1-2.34-5.66L20 8.5" />
+      <path d="M20 4.2v4.3h-4.3" />
+    </svg>
+  );
+}
+
+export function TrashIcon({ size = 16, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <path d="M4.5 7h15" />
+      <path d="M9.5 7V5a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v2" />
+      <path d="M7.2 7l.7 12a1.4 1.4 0 0 0 1.4 1.3h5.4a1.4 1.4 0 0 0 1.4-1.3L16.8 7" />
+    </svg>
+  );
+}
+
+export function ImageIcon({ size = 16, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <rect x="3.5" y="4.5" width="17" height="15" rx="2" />
+      <circle cx="9" cy="9.5" r="1.4" />
+      <path d="m4.5 17 4.8-4.8a1.2 1.2 0 0 1 1.7 0l2.8 2.8 2.2-2.2a1.2 1.2 0 0 1 1.7 0L20.5 15.6" />
+    </svg>
+  );
+}

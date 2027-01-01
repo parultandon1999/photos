@@ -7,6 +7,10 @@ import {
   FormatDescriptor,
   HistogramData,
   ImageInspection,
+  LibraryFolder,
+  LibraryQuery,
+  LibraryQueryResult,
+  LibraryStats,
 } from "@/types";
 
 const LOCAL_STORAGE_KEY = "photos.settings.v1";
@@ -132,4 +136,62 @@ export async function getImageHistogram(
 
 export async function listSiblingImages(path: string): Promise<string[]> {
   return invoke<string[]>("list_sibling_images", { path });
+}
+
+/* Phase 3 — Library, folders, indexing & thumbnails */
+export async function pickFolder(): Promise<string | null> {
+  if (!isTauriEnvironment()) return null;
+  const selected = await open({
+    directory: true,
+    multiple: false,
+    title: "Add Folder to Library",
+  });
+  return typeof selected === "string" ? selected : null;
+}
+
+export async function addLibraryFolder(path: string): Promise<LibraryFolder> {
+  return invoke<LibraryFolder>("add_library_folder", { path });
+}
+
+export async function listLibraryFolders(): Promise<LibraryFolder[]> {
+  if (!isTauriEnvironment()) return [];
+  return invoke<LibraryFolder[]>("list_library_folders");
+}
+
+export async function removeLibraryFolder(folderId: number): Promise<void> {
+  return invoke<void>("remove_library_folder", { folderId });
+}
+
+export async function rescanFolder(folderId: number): Promise<void> {
+  return invoke<void>("rescan_folder", { folderId });
+}
+
+export async function rescanAllFolders(): Promise<void> {
+  return invoke<void>("rescan_all_folders");
+}
+
+export async function cancelLibraryScan(): Promise<void> {
+  return invoke<void>("cancel_library_scan");
+}
+
+export async function queryLibraryItems(query: LibraryQuery): Promise<LibraryQueryResult> {
+  if (!isTauriEnvironment()) return { items: [], total: 0 };
+  return invoke<LibraryQueryResult>("query_library_items", { query });
+}
+
+export async function getLibraryStats(): Promise<LibraryStats> {
+  if (!isTauriEnvironment()) {
+    return { totalItems: 0, totalFolders: 0, totalBytes: 0, favoriteCount: 0, thumbCacheBytes: 0 };
+  }
+  return invoke<LibraryStats>("get_library_stats");
+}
+
+export async function fetchThumbnailBlobUrl(itemId: number, hasAlpha: boolean): Promise<string> {
+  const bytes = await invoke<ArrayBuffer>("get_thumbnail", { itemId });
+  const blob = new Blob([bytes], { type: hasAlpha ? "image/png" : "image/jpeg" });
+  return URL.createObjectURL(blob);
+}
+
+export async function clearThumbnailCache(): Promise<number> {
+  return invoke<number>("clear_thumbnail_cache");
 }

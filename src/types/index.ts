@@ -118,3 +118,80 @@ export interface HistogramData {
   maxValue: number;
   samplePixels: number;
 }
+
+export interface LibraryFolder {
+  id: number;
+  path: string;
+  label: string;
+  addedAt: string;
+  lastScannedAt: string | null;
+  itemCount: number;
+  totalBytes: number;
+}
+
+export interface MediaItem {
+  id: number;
+  folderId: number;
+  path: string;
+  fileName: string;
+  extension: string;
+  formatId: string;
+  formatLabel: string;
+  mimeType: string;
+  supportStatus: SupportStatus;
+  sizeBytes: number;
+  width: number | null;
+  height: number | null;
+  orientation: number | null;
+  aspectRatio: number | null;
+  dateTaken: string | null;
+  modifiedAt: string | null;
+  createdAt: string | null;
+  addedAt: string;
+  cameraMake: string | null;
+  cameraModel: string | null;
+  isFavorite: boolean;
+  hasAlpha: boolean;
+  thumbKey: string | null;
+}
+
+export interface LibraryQuery {
+  search?: string;
+  folderId?: number | null;
+  favoritesOnly?: boolean;
+  sortField?: SortField;
+  sortDirection?: SortDirection;
+  limit?: number;
+  offset?: number;
+}
+
+export interface LibraryQueryResult {
+  items: MediaItem[];
+  total: number;
+}
+
+export interface LibraryStats {
+  totalItems: number;
+  totalFolders: number;
+  totalBytes: number;
+  favoriteCount: number;
+  thumbCacheBytes: number;
+}
+
+export interface ScanProgress {
+  folderId: number;
+  folderLabel: string;
+  scanned: number;
+  indexed: number;
+  skipped: number;
+  totalDiscovered: number;
+}
+
+export interface ScanComplete {
+  folderId: number;
+  folderLabel: string;
+  indexed: number;
+  skipped: number;
+  pruned: number;
+  cancelled: boolean;
+}

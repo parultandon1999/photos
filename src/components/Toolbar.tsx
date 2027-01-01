@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import {
   CheckIcon,
   CloseIcon,
+  FolderIcon,
   GridIcon,
+  ImageIcon,
   ListIcon,
   PlusIcon,
   SearchIcon,
@@ -32,29 +34,32 @@ export function Toolbar() {
     sortDirection,
     setSortDirection,
     searchInputRef,
+    addFolderToLibrary,
     openImageViewer,
   } = useAppStore();
 
   const [sortOpen, setSortOpen] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
   const sortRef = useRef<HTMLDivElement | null>(null);
+  const addRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    if (!sortOpen) return;
+    if (!sortOpen && !addOpen) return;
     const handleClickOutside = (event: MouseEvent) => {
-      if (sortRef.current && !sortRef.current.contains(event.target as Node)) {
+      const target = event.target as Node;
+      if (sortRef.current && !sortRef.current.contains(target)) {
         setSortOpen(false);
+      }
+      if (addRef.current && !addRef.current.contains(target)) {
+        setAddOpen(false);
       }
     };
     window.addEventListener("mousedown", handleClickOutside);
     return () => window.removeEventListener("mousedown", handleClickOutside);
-  }, [sortOpen]);
+  }, [sortOpen, addOpen]);
 
   const handleToggleView = () => {
     setViewMode(viewMode === "grid" ? "list" : "grid");
-  };
-
-  const handleImportClick = () => {
-    void openImageViewer();
   };
 
   return (
@@ -104,7 +109,10 @@ export function Toolbar() {
           <button
             type="button"
             className={cn("icon-btn", sortOpen && "icon-btn--active")}
-            onClick={() => setSortOpen((prev) => !prev)}
+            onClick={() => {
+              setAddOpen(false);
+              setSortOpen((prev) => !prev);
+            }}
             aria-label="Sort and filter"
             aria-expanded={sortOpen}
           >
@@ -163,16 +171,55 @@ export function Toolbar() {
         )}
       </div>
 
-      <Tooltip label="Import photos">
-        <button
-          type="button"
-          className="primary-circle-btn"
-          onClick={handleImportClick}
-          aria-label="Import photos"
-        >
-          <PlusIcon size={18} />
-        </button>
-      </Tooltip>
+      <div className="popover-anchor" ref={addRef}>
+        <Tooltip label="Import or open">
+          <button
+            type="button"
+            className="primary-circle-btn"
+            onClick={() => {
+              setSortOpen(false);
+              setAddOpen((prev) => !prev);
+            }}
+            aria-label="Import folder or open image"
+            aria-expanded={addOpen}
+          >
+            <PlusIcon size={18} />
+          </button>
+        </Tooltip>
+
+        {addOpen && (
+          <div className="popover" role="menu" aria-label="Import options">
+            <button
+              type="button"
+              role="menuitem"
+              className="popover-item"
+              onClick={() => {
+                setAddOpen(false);
+                void addFolderToLibrary();
+              }}
+            >
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+                <FolderIcon size={15} />
+                Add folder to library
+              </span>
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              className="popover-item"
+              onClick={() => {
+                setAddOpen(false);
+                void openImageViewer();
+              }}
+            >
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+                <ImageIcon size={15} />
+                Open single image
+              </span>
+            </button>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

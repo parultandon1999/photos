@@ -1,4 +1,5 @@
 pub mod image_commands;
+pub mod library_commands;
 
 use crate::settings::{self, AppSettings};
 use serde::Serialize;
@@ -23,7 +24,7 @@ pub fn get_app_info(app: tauri::AppHandle) -> Result<AppInfo, String> {
     Ok(AppInfo {
         name: "Photos".to_string(),
         version: app.package_info().version.to_string(),
-        phase: "Phase 2 — Image Engine".to_string(),
+        phase: "Phase 3 — Library".to_string(),
         platform: std::env::consts::OS.to_string(),
         arch: std::env::consts::ARCH.to_string(),
         config_path,

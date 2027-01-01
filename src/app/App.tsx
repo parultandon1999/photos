@@ -23,6 +23,8 @@ function WorkspaceRouter() {
     toastMessage,
     viewerPath,
     openImageViewer,
+    scanProgress,
+    cancelScan,
   } = useAppStore();
 
   const [isDragOver, setIsDragOver] = useState(false);
@@ -43,7 +45,6 @@ function WorkspaceRouter() {
 
   useKeyboardShortcuts({ onFocusSearch: handleFocusSearch, onEscape: handleEscape });
 
-  // Native Tauri drag-and-drop: dropping any image opens it right away in the viewer
   useEffect(() => {
     if (!isTauriEnvironment()) return;
     let unlisten: (() => void) | undefined;
@@ -91,6 +92,11 @@ function WorkspaceRouter() {
     }
   };
 
+  const scanPct =
+    scanProgress && scanProgress.totalDiscovered > 0
+      ? Math.min(100, Math.round((scanProgress.scanned / scanProgress.totalDiscovered) * 100))
+      : 0;
+
   return (
     <div className="app-shell">
       <TitleBar />
@@ -100,6 +106,23 @@ function WorkspaceRouter() {
       {isDragOver && (
         <div className="drop-overlay" aria-hidden="true">
           <div className="drop-overlay-card">Drop image to open in Photos</div>
+        </div>
+      )}
+      {scanProgress && (
+        <div className="scan-banner" role="status" aria-live="polite">
+          <div className="scan-banner-top">
+            <span className="scan-banner-title">Indexing {scanProgress.folderLabel}</span>
+            <button type="button" className="scan-cancel-btn" onClick={() => void cancelScan()}>
+              Cancel
+            </button>
+          </div>
+          <div className="scan-progress-track">
+            <div className="scan-progress-fill" style={{ width: `${scanPct}%` }} />
+          </div>
+          <span className="scan-banner-meta">
+            {scanProgress.scanned.toLocaleString()} / {scanProgress.totalDiscovered.toLocaleString()}{" "}
+            ({scanProgress.indexed} updated)
+          </span>
         </div>
       )}
       {toastMessage && (

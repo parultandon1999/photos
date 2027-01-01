@@ -3,6 +3,7 @@ import { MonitorIcon, MoonIcon, SunIcon } from "@/components/Icons";
 import { getSupportedFormats } from "@/services/tauriClient";
 import { useAppStore } from "@/stores/appStore";
 import { DensityMode, FormatDescriptor, SortField, ThemeMode } from "@/types";
+import { formatBytes } from "@/utils/formatters";
 import { cn } from "@/utils/cn";
 
 const THEME_OPTIONS: Array<{ value: ThemeMode; label: string; icon: React.ReactNode }> = [
@@ -26,8 +27,17 @@ const SORT_FIELDS: Array<{ value: SortField; label: string }> = [
 ];
 
 export function SettingsView() {
-  const { settings, updateSettings, setSortField, setViewMode, appInfo, resolvedTheme } =
-    useAppStore();
+  const {
+    settings,
+    updateSettings,
+    setSortField,
+    setViewMode,
+    appInfo,
+    resolvedTheme,
+    libraryStats,
+    clearCache,
+    showToast,
+  } = useAppStore();
   const [formats, setFormats] = useState<FormatDescriptor[]>([]);
 
   useEffect(() => {
@@ -212,6 +222,43 @@ export function SettingsView() {
             </div>
           </div>
         </div>
+
+        {libraryStats && (
+          <div className="settings-section">
+            <h2 className="settings-section-title">Library & Cache</h2>
+
+            <div className="settings-row">
+              <div className="settings-row-info">
+                <span className="settings-row-label">Indexed library</span>
+                <span className="settings-row-desc">
+                  {libraryStats.totalItems.toLocaleString()} items across {libraryStats.totalFolders}{" "}
+                  {libraryStats.totalFolders === 1 ? "folder" : "folders"} (
+                  {formatBytes(libraryStats.totalBytes)})
+                </span>
+              </div>
+            </div>
+
+            <div className="settings-row">
+              <div className="settings-row-info">
+                <span className="settings-row-label">Thumbnail cache</span>
+                <span className="settings-row-desc">
+                  {formatBytes(libraryStats.thumbCacheBytes)} cached on disk (auto-rebuilt as needed)
+                </span>
+              </div>
+              <button
+                type="button"
+                className="outline-btn"
+                onClick={() => {
+                  clearCache()
+                    .then((freed) => showToast(`Cleared ${formatBytes(freed)} from thumbnail cache`))
+                    .catch(() => showToast("Failed to clear thumbnail cache"));
+                }}
+              >
+                Clear cache
+              </button>
+            </div>
+          </div>
+        )}
 
         {formats.length > 0 && (
           <div className="settings-section">
