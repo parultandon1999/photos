@@ -526,8 +526,8 @@ export async function readMotionPhotoBlobUrl(path: string): Promise<string> {
   return URL.createObjectURL(new Blob([bytes], { type: "video/mp4" }));
 }
 
-export async function openPopoutWindow(path: string): Promise<void> {
-  return invoke<void>("open_popout_window", { path });
+export async function openPopoutWindow(path: string, dark = false): Promise<void> {
+  return invoke<void>("open_popout_window", { path, dark });
 }
 
 export async function getLamaModelStatus(): Promise<BgModelStatus> {

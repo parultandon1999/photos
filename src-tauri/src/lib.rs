@@ -31,6 +31,14 @@ pub fn run() {
             app.manage(state);
             if let Some(window) = app.get_webview_window("main") {
                 services::window_chrome::apply_window_chrome(&window, false);
+                // Safety fallback: ensure main window always shows even if WebView is slow.
+                let win_fallback = window.clone();
+                std::thread::spawn(move || {
+                    std::thread::sleep(std::time::Duration::from_millis(850));
+                    if !win_fallback.is_visible().unwrap_or(true) {
+                        let _ = win_fallback.show();
+                    }
+                });
             }
             Ok(())
         })

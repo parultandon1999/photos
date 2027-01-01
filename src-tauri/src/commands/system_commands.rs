@@ -120,7 +120,11 @@ pub async fn read_motion_photo_video(path: String) -> Result<Response, String> {
 }
 
 #[tauri::command]
-pub async fn open_popout_window(app: AppHandle, path: String) -> Result<(), String> {
+pub async fn open_popout_window(
+    app: AppHandle,
+    path: String,
+    dark: Option<bool>,
+) -> Result<(), String> {
     let validated = crate::filesystem::validate_existing_file(&path)?;
     let id = POPOUT_COUNTER.fetch_add(1, Ordering::Relaxed);
     let label = format!("popout-{id}");
@@ -135,11 +139,20 @@ pub async fn open_popout_window(app: AppHandle, path: String) -> Result<(), Stri
     // Always use exact "index.html" asset path + initialization_script (query strings inside
     // WebviewUrl::App fail Tauri's production asset lookup and render a blank window!).
     let url = WebviewUrl::App(PathBuf::from("index.html"));
+    let is_dark = dark.unwrap_or(false);
+    let bg_color = if is_dark {
+        tauri::window::Color(17, 18, 20, 255)
+    } else {
+        tauri::window::Color(255, 255, 255, 255)
+    };
     let win = WebviewWindowBuilder::new(&app, label, url)
         .title(format!("{file_name} — Photos"))
         .inner_size(980.0, 680.0)
         .min_inner_size(480.0, 360.0)
         .decorations(false)
+        .transparent(false)
+        .visible(false)
+        .background_color(bg_color)
         .resizable(true)
         .shadow(true)
         .center()
@@ -147,6 +160,15 @@ pub async fn open_popout_window(app: AppHandle, path: String) -> Result<(), Stri
         .build()
         .map_err(|e| format!("Failed to open pop-out window: {e}"))?;
 
-    crate::services::window_chrome::apply_window_chrome(&win, false);
+    crate::services::window_chrome::apply_window_chrome(&win, is_dark);
+
+    // Safety fallback so pop-out always reveals cleanly even if WebView is slow.
+    let win_fallback = win.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(650));
+        if !win_fallback.is_visible().unwrap_or(true) {
+            let _ = win_fallback.show();
+        }
+    });
     Ok(())
 }

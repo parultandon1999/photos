@@ -6,13 +6,17 @@ import {
 } from "@/components/Icons";
 import { useWindowControls } from "@/hooks/useWindowControls";
 
-export function TitleBar() {
+interface TitleBarProps {
+  title?: string;
+}
+
+export function TitleBar({ title = "Photos" }: TitleBarProps) {
   const { isMaximized, minimize, toggleMaximize, close } = useWindowControls();
 
   return (
     <header className="titlebar" data-tauri-drag-region>
       <div className="titlebar-brand" data-tauri-drag-region>
-        <span className="titlebar-title">Photos</span>
+        <span className="titlebar-title">{title}</span>
       </div>
 
       <div className="titlebar-controls">

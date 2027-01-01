@@ -92,6 +92,23 @@ function WorkspaceRouter() {
 
   const popoutOpenedRef = useRef(false);
 
+  // Reveal the native window only after React has painted the first clean frame (zero flash/glitch).
+  useEffect(() => {
+    if (!isTauriEnvironment()) return;
+    let raf1 = 0;
+    let raf2 = 0;
+    raf1 = window.requestAnimationFrame(() => {
+      raf2 = window.requestAnimationFrame(() => {
+        const win = getCurrentWindow();
+        void win.show().then(() => win.setFocus()).catch(() => {});
+      });
+    });
+    return () => {
+      window.cancelAnimationFrame(raf1);
+      window.cancelAnimationFrame(raf2);
+    };
+  }, []);
+
   // Open pop-out photo injected via initialization_script (or ?popout= query fallback)
   useEffect(() => {
     if (!popoutPath) return;
@@ -191,12 +208,13 @@ function WorkspaceRouter() {
       : 0;
 
   if (isPopout) {
+    const popFileName = popoutPath ? popoutPath.split(/[/\\]/).pop() ?? "Photos" : "Photos";
     return (
       <div className="app-shell app-shell--popout">
-        <TitleBar />
+        <TitleBar title={`${popFileName} — Photos`} />
         <main className="workspace" style={{ margin: 0, borderRadius: 0, border: "none" }}>
           <ErrorBoundary>
-            <ImageViewer />
+            <ImageViewer isPopout />
           </ErrorBoundary>
         </main>
         {toastMessage && (

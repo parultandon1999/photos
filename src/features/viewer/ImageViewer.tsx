@@ -101,7 +101,7 @@ function matchesShortcut(event: KeyboardEvent, binding: string | undefined): boo
   return event.key.toLowerCase() === binding.toLowerCase();
 }
 
-export function ImageViewer() {
+export function ImageViewer({ isPopout = false }: { isPopout?: boolean } = {}) {
   const {
     viewerPath,
     viewerSiblings,
@@ -1021,18 +1021,20 @@ export function ImageViewer() {
     >
       {/* Re-innovated 3-Zone Windows 11 Command Header */}
       <header className="vw-header">
-        {/* Zone 1: Back + Filename + crisp metadata subline */}
+        {/* Zone 1: Back (hidden in standalone pop-out!) + Filename + crisp metadata subline */}
         <div className="vw-header-left">
-          <Tooltip label="Back to library">
-            <button
-              type="button"
-              className="vw-back-btn"
-              onClick={() => void handleClose()}
-              aria-label="Close viewer"
-            >
-              <ArrowLeftIcon size={16} />
-            </button>
-          </Tooltip>
+          {!isPopout && (
+            <Tooltip label="Back to library">
+              <button
+                type="button"
+                className="vw-back-btn"
+                onClick={() => void handleClose()}
+                aria-label="Close viewer"
+              >
+                <ArrowLeftIcon size={16} />
+              </button>
+            </Tooltip>
+          )}
           <div className="vw-file-meta">
             <span className="vw-filename" title={viewerPath}>
               {displayName}
@@ -1206,20 +1208,23 @@ export function ImageViewer() {
               <CopyIcon size={15} />
             </button>
           </Tooltip>
-          <Tooltip label="Pop out window">
-            <button
-              type="button"
-              className="vw-icon-pill"
-              onClick={() => {
-                openPopoutWindow(viewerPath)
-                  .then(() => showToast("Opened photo in a new window"))
-                  .catch((err) => showToast(String(err)));
-              }}
-              aria-label="Pop out into new window"
-            >
-              <PopoutIcon size={15} />
-            </button>
-          </Tooltip>
+          {!isPopout && (
+            <Tooltip label="Pop out window">
+              <button
+                type="button"
+                className="vw-icon-pill"
+                onClick={() => {
+                  const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+                  openPopoutWindow(viewerPath, isDark)
+                    .then(() => showToast("Opened photo in a new window"))
+                    .catch((err) => showToast(String(err)));
+                }}
+                aria-label="Pop out into new window"
+              >
+                <PopoutIcon size={15} />
+              </button>
+            </Tooltip>
+          )}
 
           {/* Clean grouped "More" menu keeps every single power feature 1 click away */}
           <div className="popover-anchor" ref={actionsMenuRef}>
@@ -1284,7 +1289,7 @@ export function ImageViewer() {
                 >
                   <span className="vw-menu-row"><CompareIcon size={14} /> Compare side by side</span>
                 </button>
-                {viewerSiblings.length > 1 && (
+                {!isPopout && viewerSiblings.length > 1 && (
                   <button
                     type="button"
                     role="menuitem"
@@ -1379,12 +1384,12 @@ export function ImageViewer() {
 
         {/* Zone 3: Counter + Filmstrip + Fullscreen */}
         <div className="vw-header-right">
-          {viewerSiblings.length > 0 && currentIndex >= 0 && (
+          {!isPopout && viewerSiblings.length > 1 && currentIndex >= 0 && (
             <span className="vw-counter-pill">
               {currentIndex + 1} / {viewerSiblings.length}
             </span>
           )}
-          {viewerSiblings.length > 1 && (
+          {!isPopout && viewerSiblings.length > 1 && (
             <Tooltip label={showFilmstrip ? "Hide filmstrip" : "Show filmstrip"}>
               <button
                 type="button"
@@ -1437,7 +1442,7 @@ export function ImageViewer() {
             </div>
           )}
 
-          {viewerSiblings.length > 1 && (
+          {!isPopout && viewerSiblings.length > 1 && (
             <>
               <button
                 type="button"
@@ -1668,7 +1673,7 @@ export function ImageViewer() {
         )}
       </div>
 
-      {showFilmstrip && !isFullscreen && viewerSiblings.length > 1 && (
+      {!isPopout && showFilmstrip && !isFullscreen && viewerSiblings.length > 1 && (
         <FilmstripBar
           siblings={viewerSiblings}
           currentIndex={currentIndex}
