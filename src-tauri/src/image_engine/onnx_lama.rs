@@ -2,10 +2,9 @@
 //! Model is downloaded on demand to `app_data_dir()/models/lama.onnx` (keeps installer lean).
 
 use crate::image_engine::inpaint::BrushStroke;
-use crate::image_engine::onnx_bg::{models_dir, BgModelDownloadProgress, BgModelStatus};
+use crate::image_engine::onnx_bg::{get_or_init_env, models_dir, BgModelDownloadProgress, BgModelStatus};
 use image::imageops::FilterType;
 use image::{DynamicImage, GrayImage, Luma, Rgb, RgbImage, Rgba, RgbaImage};
-use ort::environment::Environment;
 use ort::session::Session;
 use ort::value::Tensor;
 use std::fs::{self, File};
@@ -22,7 +21,6 @@ pub const LAMA_ONNX_URL: &str =
 const LAMA_MODEL_FILENAME: &str = "lama.onnx";
 const LAMA_INPUT_SIZE: u32 = 512;
 
-static LAMA_ENV: OnceLock<Result<Environment, String>> = OnceLock::new();
 static LAMA_SESSION: OnceLock<Mutex<Option<(PathBuf, Session)>>> = OnceLock::new();
 
 pub fn find_installed_lama(app_data_dir: &Path) -> Option<PathBuf> {
@@ -159,15 +157,6 @@ pub fn download_lama_model(app: &AppHandle, app_data_dir: &Path) -> Result<BgMod
     })?;
 
     Ok(get_lama_status(app_data_dir))
-}
-
-fn get_or_init_env() -> Result<&'static Environment, String> {
-    let res = LAMA_ENV.get_or_init(|| {
-        ort::init()
-            .build()
-            .map_err(|e| format!("ONNX Runtime initialization failed: {e}"))
-    });
-    res.as_ref().map_err(|e| e.clone())
 }
 
 /// Rasterize normalized `BrushStroke`s onto a grayscale mask image (`255` = erase, `0` = keep).

@@ -26,7 +26,7 @@
 !define MULTIUSER_INSTALLMODEPAGE_TEXT_TOP "Choose whether to install Photos (64-bit) for all users or only for your Windows account."
 !define MULTIUSER_INSTALLMODEPAGE_TEXT_ALLUSERS "Install for anyone using this computer"
 !define MULTIUSER_INSTALLMODEPAGE_TEXT_CURRENTUSER "Install just for me"
-!define MUI_DIRECTORYPAGE_TEXT_TOP "Setup will install Photos (64-bit) and its ONNX DirectML runtime into the following folder. Click Next to continue or Browse to choose another location."
+!define MUI_DIRECTORYPAGE_TEXT_TOP "Setup will install Photos (64-bit) and its modular runtime into the following folder. Click Next to continue or Browse to choose another location."
 
 ; --- Finish Page ---
 !macro NSIS_HOOK_PREFINISHPAGE

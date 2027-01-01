@@ -202,9 +202,40 @@ fn build_http_agent() -> Agent {
     Agent::config_builder().tls_config(tls).build().into()
 }
 
-fn get_or_init_env() -> Result<&'static Environment, String> {
+/// Locate the dynamically loaded `onnxruntime.dll` across installed, dev, and env-var paths.
+pub fn locate_onnxruntime_dll() -> Option<PathBuf> {
+    if let Ok(explicit) = std::env::var("ORT_DYLIB_PATH") {
+        let p = PathBuf::from(explicit.trim());
+        if p.exists() && p.is_file() {
+            return Some(p);
+        }
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            let candidates = [
+                dir.join("ai").join("onnxruntime.dll"),
+                dir.join("onnxruntime.dll"),
+                // Dev builds (`src-tauri/target/debug` or `src-tauri/target/release`)
+                dir.join("..").join("..").join("runtime").join("ai").join("onnxruntime.dll"),
+            ];
+            for c in candidates {
+                if c.exists() && c.is_file() {
+                    return Some(c);
+                }
+            }
+        }
+    }
+    None
+}
+
+/// Lazily initialize the single shared ONNX Runtime environment on first AI use.
+pub fn get_or_init_env() -> Result<&'static Environment, String> {
     let res = ORT_ENV.get_or_init(|| {
-        ort::init()
+        let dll_path = locate_onnxruntime_dll().ok_or_else(|| {
+            "ONNX Runtime library (ai\\onnxruntime.dll) was not found. Reinstall Photos to restore AI features.".to_string()
+        })?;
+        ort::init_from(&dll_path)
+            .map_err(|e| format!("Failed to load ONNX Runtime from '{}': {e}", dll_path.display()))?
             .build()
             .map_err(|e| format!("ONNX Runtime initialization failed: {e}"))
     });

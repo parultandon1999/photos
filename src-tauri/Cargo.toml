@@ -29,7 +29,7 @@ notify = "9"
 trash = "5"
 jxl-oxide = "0.12"
 arboard = "3"
-ort = "=2.0.0-rc.15"
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["load-dynamic", "api-17"] }
 rawler = { version = "0.9", default-features = false, features = ["crx"] }
 ureq = { version = "3", default-features = false, features = ["native-tls"] }
 
@@ -51,3 +51,9 @@ windows = { version = "0.62", features = [
     "Storage",
     "Storage_Streams",
 ] }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = true

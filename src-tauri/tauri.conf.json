@@ -44,7 +44,8 @@
     "shortDescription": "Minimal, fast 64-bit photo viewer and offline editing studio",
     "longDescription": "Photos is a fast, minimal 64-bit desktop photo viewer, library manager, and offline editing studio with HEIC, AVIF, RAW, JXL, video playback, and optional local ONNX AI background removal.",
     "resources": {
-      "target/release/DirectML.dll": "DirectML.dll",
+      "runtime/ai/onnxruntime.dll": "ai/onnxruntime.dll",
+      "runtime/ai/onnxruntime_providers_shared.dll": "ai/onnxruntime_providers_shared.dll",
       "icons/icon.ico": "assets/icon.ico",
       "msix/AppxManifest.xml": "msix/AppxManifest.xml",
       "msix/register-win11-menu.ps1": "msix/register-win11-menu.ps1",
