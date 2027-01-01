@@ -289,6 +289,14 @@ export async function trashMediaFile(itemId: number): Promise<void> {
   return invoke<void>("trash_media_file", { itemId });
 }
 
+export async function renameFileByPath(path: string, newName: string): Promise<string> {
+  return invoke<string>("rename_file_by_path", { path, newName });
+}
+
+export async function trashFileByPath(path: string): Promise<void> {
+  return invoke<void>("trash_file_by_path", { path });
+}
+
 /* Phase 5 — Non-destructive Editing, Export & Duplicate Detection */
 export async function loadEditRecipe(itemId: number): Promise<EditRecipe | null> {
   if (!isTauriEnvironment()) return null;

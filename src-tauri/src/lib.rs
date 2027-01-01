@@ -15,13 +15,24 @@ pub fn run() {
     use tauri::Emitter;
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
+            // If launched from Windows Explorer with an image file, open a clean standalone
+            // viewer window directly (never hijack/open the entire Gallery library window).
+            if let Some(path) = commands::library_commands::extract_image_arg(argv.into_iter().skip(1)) {
+                let is_dark = settings::settings_file_path(app)
+                    .map(|p| matches!(settings::load_from_path(&p).theme, settings::ThemeMode::Dark))
+                    .unwrap_or(false);
+                let _ = commands::system_commands::spawn_viewer_window(
+                    app,
+                    std::path::Path::new(&path),
+                    is_dark,
+                );
+                return;
+            }
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.unminimize();
                 let _ = window.show();
                 let _ = window.set_focus();
-            }
-            if let Some(path) = commands::library_commands::extract_image_arg(argv.into_iter().skip(1)) {
-                let _ = app.emit("app:open-file", path);
+                let _ = app.emit("app:open-gallery", ());
             }
         }))
         .plugin(tauri_plugin_dialog::init())
@@ -74,6 +85,8 @@ pub fn run() {
             commands::org_commands::reveal_file,
             commands::org_commands::rename_media_file,
             commands::org_commands::trash_media_file,
+            commands::org_commands::rename_file_by_path,
+            commands::org_commands::trash_file_by_path,
             commands::advanced_commands::load_edit_recipe,
             commands::advanced_commands::save_edit_recipe,
             commands::advanced_commands::reset_edit_recipe,

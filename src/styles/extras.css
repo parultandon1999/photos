@@ -117,24 +117,28 @@
   outline: none;
 }
 
-/* Floating Batch Action Bar */
+/* Inline sticky selection action bar (replaces floating popup over images) */
 .batch-bar {
-  position: fixed;
-  bottom: 22px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 46;
+  position: sticky;
+  top: 0;
+  z-index: 25;
   display: flex;
   align-items: center;
   gap: 6px;
+  margin-bottom: 14px;
   padding: 8px 12px;
-  border-radius: var(--radius-pill);
+  border-radius: 12px;
   background: var(--bg-elevated);
   border: 1px solid var(--border-default);
-  box-shadow: var(--shadow-popover);
-  max-width: calc(100vw - 32px);
+  box-shadow: var(--shadow-subtle);
+  width: 100%;
   overflow-x: auto;
   scrollbar-width: none;
+}
+
+.batch-bar-spacer {
+  flex: 1;
+  min-width: 8px;
 }
 
 .batch-bar::-webkit-scrollbar {

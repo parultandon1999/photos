@@ -30,7 +30,7 @@ export function GalleryView() {
   } = useAppStore();
 
   const { openContextMenu, renderOverlays } = useItemActions();
-  const { selectedIds, toggleOne, clearSelection } = useMultiSelect(libraryItems, !viewerPath);
+  const { selectedIds, toggleOne, selectAll, clearSelection } = useMultiSelect(libraryItems, !viewerPath);
 
   const densityGap =
     settings.density === "compact" ? 6 : settings.density === "spacious" ? 14 : 10;
@@ -63,6 +63,13 @@ export function GalleryView() {
         </div>
         <Toolbar />
       </div>
+
+      <BatchActionBar
+        selectedIds={selectedIds}
+        totalCount={libraryItems.length}
+        onSelectAll={selectAll}
+        onClear={clearSelection}
+      />
 
       {(libraryItems.length > 0 || formatFilter !== "all") && (
         <div className="pg-chip-strip" role="tablist" aria-label="Quick format filters">
@@ -209,7 +216,6 @@ export function GalleryView() {
         </div>
       )}
 
-      <BatchActionBar selectedIds={selectedIds} onClear={clearSelection} />
       {grouped && grouped.length >= 2 && (
         <TimelineScrubber
           groups={grouped.map((g) => ({ key: g.key, label: g.label }))}

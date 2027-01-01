@@ -83,11 +83,13 @@ interface AppContextValue {
   // Phase 2 — Image Viewer
   viewerPath: string | null;
   viewerSiblings: string[];
-  openImageViewer: (explicitPath?: string) => Promise<void>;
+  openImageViewer: (explicitPath?: string, options?: { skipAutoIndex?: boolean }) => Promise<void>;
   openFromLibraryList: (path: string, siblingPaths: string[]) => void;
   closeImageViewer: () => void;
   navigateViewer: (delta: -1 | 1) => void;
   goToViewerIndex: (index: number) => void;
+  removeViewerSibling: (path: string) => void;
+  replaceViewerSibling: (oldPath: string, newPath: string) => void;
   // Phase 3 — Library
   libraryItems: MediaItem[];
   libraryTotal: number;
@@ -316,7 +318,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
 
   const openImageViewer = useCallback(
-    async (explicitPath?: string) => {
+    async (explicitPath?: string, options?: { skipAutoIndex?: boolean }) => {
       try {
         const target = explicitPath ?? (await pickImageFile());
         if (!target) return;
@@ -331,20 +333,41 @@ export function AppProvider({ children }: { children: ReactNode }) {
           })
           .catch(() => {});
 
-        // Automatically index the image's parent folder into the library if not already covered.
-        autoIndexImageFolder(target)
-          .then((added) => {
-            if (added) {
-              void refreshLibrary();
-            }
-          })
-          .catch(() => {});
+        // Automatically index the image's parent folder into the library when browsing inside the Gallery app.
+        if (!options?.skipAutoIndex) {
+          autoIndexImageFolder(target)
+            .then((added) => {
+              if (added) {
+                void refreshLibrary();
+              }
+            })
+            .catch(() => {});
+        }
       } catch (err) {
         showToast(err instanceof Error ? err.message : "Could not open image.");
       }
     },
     [showToast, refreshLibrary]
   );
+
+  const removeViewerSibling = useCallback((deletedPath: string) => {
+    setViewerSiblings((prev) => {
+      const idx = prev.indexOf(deletedPath);
+      const next = prev.filter((p) => p !== deletedPath);
+      if (next.length === 0) {
+        setViewerPath(null);
+      } else {
+        const nextIdx = idx < 0 ? 0 : Math.min(idx, next.length - 1);
+        setViewerPath(next[nextIdx]);
+      }
+      return next;
+    });
+  }, []);
+
+  const replaceViewerSibling = useCallback((oldPath: string, newPath: string) => {
+    setViewerSiblings((prev) => prev.map((p) => (p === oldPath ? newPath : p)));
+    setViewerPath((prev) => (prev === oldPath ? newPath : prev));
+  }, []);
 
   const openFromLibraryList = useCallback((path: string, siblingPaths: string[]) => {
     setViewerPath(path);
@@ -605,6 +628,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       closeImageViewer,
       navigateViewer,
       goToViewerIndex,
+      removeViewerSibling,
+      replaceViewerSibling,
       libraryItems,
       libraryTotal,
       folders,
@@ -654,6 +679,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       closeImageViewer,
       navigateViewer,
       goToViewerIndex,
+      removeViewerSibling,
+      replaceViewerSibling,
       libraryItems,
       libraryTotal,
       folders,

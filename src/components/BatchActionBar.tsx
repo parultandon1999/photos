@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
+  CheckIcon,
   CloseIcon,
   DownloadIcon,
   HeartFilledIcon,
@@ -16,15 +17,27 @@ import { useAppStore } from "@/stores/appStore";
 
 interface BatchActionBarProps {
   selectedIds: Set<number>;
+  totalCount?: number;
+  onSelectAll?: () => void;
   onClear: () => void;
   onAfterMutate?: () => void;
 }
 
-export function BatchActionBar({ selectedIds, onClear, onAfterMutate }: BatchActionBarProps) {
+export function BatchActionBar({
+  selectedIds,
+  totalCount = 0,
+  onSelectAll,
+  onClear,
+  onAfterMutate,
+}: BatchActionBarProps) {
   const { albums, addToAlbum, createNewAlbum, refreshLibrary, showToast } = useAppStore();
   const [albumOpen, setAlbumOpen] = useState(false);
-  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [newAlbumName, setNewAlbumName] = useState("");
+
+  useEffect(() => {
+    setConfirmDelete(false);
+  }, [selectedIds.size]);
 
   if (selectedIds.size === 0) return null;
   const ids = Array.from(selectedIds);
@@ -46,7 +59,7 @@ export function BatchActionBar({ selectedIds, onClear, onAfterMutate }: BatchAct
   };
 
   const handleBulkDelete = async () => {
-    setDeleteOpen(false);
+    setConfirmDelete(false);
     const trashed = await batchTrashFiles(ids);
     showToast(`Moved ${trashed} item${trashed === 1 ? "" : "s"} to Recycle Bin`);
     await refreshLibrary();
@@ -56,8 +69,15 @@ export function BatchActionBar({ selectedIds, onClear, onAfterMutate }: BatchAct
 
   return (
     <>
-      <div className="batch-bar" role="toolbar" aria-label="Batch selection actions">
+      <div className="batch-bar" role="toolbar" aria-label="Selection actions">
         <span className="batch-count">{ids.length} selected</span>
+
+        {onSelectAll && totalCount > ids.length && (
+          <button type="button" className="batch-btn" onClick={onSelectAll}>
+            <CheckIcon size={13} />
+            <span>Select all</span>
+          </button>
+        )}
 
         <button type="button" className="batch-btn" onClick={() => void handleBulkFavorite()}>
           <HeartFilledIcon size={13} />
@@ -66,7 +86,7 @@ export function BatchActionBar({ selectedIds, onClear, onAfterMutate }: BatchAct
 
         <button type="button" className="batch-btn" onClick={() => setAlbumOpen(true)}>
           <LayersIcon size={13} />
-          <span>Album</span>
+          <span>Add to album</span>
         </button>
 
         <button type="button" className="batch-btn" onClick={() => void handleBulkExport()}>
@@ -74,19 +94,32 @@ export function BatchActionBar({ selectedIds, onClear, onAfterMutate }: BatchAct
           <span>Export</span>
         </button>
 
-        <button
-          type="button"
-          className="batch-btn batch-btn--danger"
-          onClick={() => setDeleteOpen(true)}
-        >
-          <TrashIcon size={13} />
-          <span>Recycle</span>
-        </button>
+        {confirmDelete ? (
+          <button
+            type="button"
+            className="batch-btn batch-btn--danger"
+            onClick={() => void handleBulkDelete()}
+          >
+            <TrashIcon size={13} />
+            <span>Confirm delete ({ids.length})</span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="batch-btn batch-btn--danger"
+            onClick={() => setConfirmDelete(true)}
+          >
+            <TrashIcon size={13} />
+            <span>Delete</span>
+          </button>
+        )}
+
+        <div className="batch-bar-spacer" />
 
         <button
           type="button"
           className="icon-btn"
-          style={{ width: 28, height: 28 }}
+          style={{ width: 28, height: 28, flexShrink: 0 }}
           onClick={onClear}
           aria-label="Clear selection"
         >
@@ -157,30 +190,6 @@ export function BatchActionBar({ selectedIds, onClear, onAfterMutate }: BatchAct
             <div className="modal-actions">
               <button type="button" className="outline-btn" onClick={() => setAlbumOpen(false)}>
                 Close
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {deleteOpen && (
-        <div
-          className="modal-backdrop"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setDeleteOpen(false);
-          }}
-        >
-          <div className="modal-card" role="alertdialog">
-            <h2 className="modal-title">Move {ids.length} items to Recycle Bin?</h2>
-            <p className="modal-desc">
-              All selected files will be moved safely to the Windows Recycle Bin and removed from your library index.
-            </p>
-            <div className="modal-actions">
-              <button type="button" className="outline-btn" onClick={() => setDeleteOpen(false)}>
-                Cancel
-              </button>
-              <button type="button" className="danger-btn" onClick={() => void handleBulkDelete()}>
-                Move to Recycle Bin
               </button>
             </div>
           </div>

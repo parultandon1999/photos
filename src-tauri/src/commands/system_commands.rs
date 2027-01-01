@@ -119,35 +119,32 @@ pub async fn read_motion_photo_video(path: String) -> Result<Response, String> {
     Ok(Response::new(bytes))
 }
 
-#[tauri::command]
-pub async fn open_popout_window(
-    app: AppHandle,
-    path: String,
-    dark: Option<bool>,
+pub fn spawn_viewer_window(
+    app: &AppHandle,
+    path: &std::path::Path,
+    is_dark: bool,
 ) -> Result<(), String> {
-    let validated = crate::filesystem::validate_existing_file(&path)?;
     let id = POPOUT_COUNTER.fetch_add(1, Ordering::Relaxed);
     let label = format!("popout-{id}");
-    let file_name = validated
+    let file_name = path
         .file_name()
         .map(|s| s.to_string_lossy().into_owned())
         .unwrap_or_else(|| "Photos".to_string());
-    let path_json = serde_json::to_string(&validated.to_string_lossy().into_owned())
+    let path_json = serde_json::to_string(&path.to_string_lossy().into_owned())
         .map_err(|e| format!("Failed to encode path: {e}"))?;
     let init_script = format!("window.__PHOTOS_POPOUT_PATH__ = {path_json};");
 
     // Always use exact "index.html" asset path + initialization_script (query strings inside
     // WebviewUrl::App fail Tauri's production asset lookup and render a blank window!).
     let url = WebviewUrl::App(PathBuf::from("index.html"));
-    let is_dark = dark.unwrap_or(false);
     let bg_color = if is_dark {
         tauri::window::Color(17, 18, 20, 255)
     } else {
         tauri::window::Color(255, 255, 255, 255)
     };
-    let win = WebviewWindowBuilder::new(&app, label, url)
+    let win = WebviewWindowBuilder::new(app, label, url)
         .title(format!("{file_name} — Photos"))
-        .inner_size(980.0, 680.0)
+        .inner_size(1120.0, 740.0)
         .min_inner_size(480.0, 360.0)
         .decorations(false)
         .transparent(false)
@@ -158,7 +155,7 @@ pub async fn open_popout_window(
         .center()
         .initialization_script(&init_script)
         .build()
-        .map_err(|e| format!("Failed to open pop-out window: {e}"))?;
+        .map_err(|e| format!("Failed to open standalone viewer window: {e}"))?;
 
     crate::services::window_chrome::apply_window_chrome(&win, is_dark);
 
@@ -171,4 +168,14 @@ pub async fn open_popout_window(
         }
     });
     Ok(())
+}
+
+#[tauri::command]
+pub async fn open_popout_window(
+    app: AppHandle,
+    path: String,
+    dark: Option<bool>,
+) -> Result<(), String> {
+    let validated = crate::filesystem::validate_existing_file(&path)?;
+    spawn_viewer_window(&app, &validated, dark.unwrap_or(false))
 }

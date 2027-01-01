@@ -28,6 +28,7 @@ function WorkspaceRouter() {
     toastMessage,
     viewerPath,
     openImageViewer,
+    closeImageViewer,
     scanProgress,
     cancelScan,
     settingsReady,
@@ -41,7 +42,10 @@ function WorkspaceRouter() {
     if (typeof injected === "string" && injected.length > 0) return injected;
     return new URLSearchParams(window.location.search).get("popout");
   }, []);
-  const isPopout = Boolean(popoutPath);
+  const [startupStandalonePath, setStartupStandalonePath] = useState<string | null>(null);
+  const [bootResolved, setBootResolved] = useState<boolean>(() => Boolean(popoutPath) || !isTauriEnvironment());
+  const standalonePath = popoutPath ?? startupStandalonePath;
+  const isPopout = Boolean(standalonePath);
   const [sidebarExpanded, setSidebarExpanded] = useState<boolean>(() => {
     try {
       return localStorage.getItem("photos.sidebarExpanded") === "1";
@@ -92,9 +96,23 @@ function WorkspaceRouter() {
 
   const popoutOpenedRef = useRef(false);
 
-  // Reveal the native window only after React has painted the first clean frame (zero flash/glitch).
+  // Check if cold-launched from Windows Explorer with an image BEFORE revealing the window,
+  // so Explorer clicks open straight into the clean standalone viewer with zero Gallery flash!
   useEffect(() => {
-    if (!isTauriEnvironment()) return;
+    if (popoutPath || !isTauriEnvironment()) return;
+    takeStartupFile()
+      .then((filePath) => {
+        if (filePath) {
+          setStartupStandalonePath(filePath);
+        }
+      })
+      .catch(() => {})
+      .finally(() => setBootResolved(true));
+  }, [popoutPath]);
+
+  // Reveal the native window only after boot mode & first clean frame are ready.
+  useEffect(() => {
+    if (!isTauriEnvironment() || !bootResolved) return;
     let raf1 = 0;
     let raf2 = 0;
     raf1 = window.requestAnimationFrame(() => {
@@ -107,15 +125,15 @@ function WorkspaceRouter() {
       window.cancelAnimationFrame(raf1);
       window.cancelAnimationFrame(raf2);
     };
-  }, []);
+  }, [bootResolved]);
 
-  // Open pop-out photo injected via initialization_script (or ?popout= query fallback)
+  // Open pop-out or Explorer-launched standalone photo (with folder siblings, without heavy auto-index)
   useEffect(() => {
-    if (!popoutPath) return;
-    void openImageViewer(popoutPath);
-  }, [popoutPath, openImageViewer]);
+    if (!standalonePath) return;
+    void openImageViewer(standalonePath, { skipAutoIndex: true });
+  }, [standalonePath, openImageViewer]);
 
-  // If the user closes the viewer inside a pop-out window, close the OS window cleanly.
+  // If the user closes the viewer inside a standalone/pop-out window, close the OS window cleanly.
   useEffect(() => {
     if (!isPopout) return;
     if (viewerPath) {
@@ -127,18 +145,11 @@ function WorkspaceRouter() {
     }
   }, [isPopout, viewerPath]);
 
-  // Open file passed via Windows CLI / "Open in Photos" / Default App launch
+  // Handle "open gallery" signal when user re-launches Photos from Start/Desktop without a file arg
   useEffect(() => {
-    if (!isTauriEnvironment() || isPopout) return;
+    if (!isTauriEnvironment() || Boolean(popoutPath)) return;
     let unlistenOpen: (() => void) | undefined;
-
-    takeStartupFile()
-      .then((filePath) => {
-        if (filePath) {
-          void openImageViewer(filePath);
-        }
-      })
-      .catch(() => {});
+    let unlistenGallery: (() => void) | undefined;
 
     listen<string>("app:open-file", (event) => {
       if (event.payload) {
@@ -150,10 +161,21 @@ function WorkspaceRouter() {
       })
       .catch(() => {});
 
+    listen("app:open-gallery", () => {
+      popoutOpenedRef.current = false;
+      setStartupStandalonePath(null);
+      closeImageViewer();
+    })
+      .then((fn) => {
+        unlistenGallery = fn;
+      })
+      .catch(() => {});
+
     return () => {
       unlistenOpen?.();
+      unlistenGallery?.();
     };
-  }, [openImageViewer]);
+  }, [openImageViewer, closeImageViewer, popoutPath]);
 
   useEffect(() => {
     if (!isTauriEnvironment()) return;
@@ -207,14 +229,25 @@ function WorkspaceRouter() {
       ? Math.min(100, Math.round((scanProgress.scanned / scanProgress.totalDiscovered) * 100))
       : 0;
 
+  if (!bootResolved) {
+    return null;
+  }
+
   if (isPopout) {
-    const popFileName = popoutPath ? popoutPath.split(/[/\\]/).pop() ?? "Photos" : "Photos";
+    const activeName = (viewerPath ?? standalonePath)?.split(/[/\\]/).pop() ?? "Photos";
+    const handleOpenGallery = !popoutPath
+      ? () => {
+          popoutOpenedRef.current = false;
+          setStartupStandalonePath(null);
+          closeImageViewer();
+        }
+      : undefined;
     return (
       <div className="app-shell app-shell--popout">
-        <TitleBar title={`${popFileName} — Photos`} />
+        <TitleBar title={`${activeName} — Photos`} />
         <main className="workspace" style={{ margin: 0, borderRadius: 0, border: "none" }}>
           <ErrorBoundary>
-            <ImageViewer isPopout />
+            <ImageViewer isPopout onOpenGallery={handleOpenGallery} />
           </ErrorBoundary>
         </main>
         {toastMessage && (

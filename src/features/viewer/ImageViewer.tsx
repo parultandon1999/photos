@@ -4,10 +4,12 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   ArrowLeftIcon,
   CameraFrameIcon,
+  ChevronDownIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   CompareIcon,
   CopyIcon,
+  EditIcon,
   ExitFullscreenIcon,
   ExternalEditIcon,
   FilmstripIcon,
@@ -18,6 +20,7 @@ import {
   FlipVerticalIcon,
   FolderOpenIcon,
   FullscreenIcon,
+  GridIcon,
   HeartFilledIcon,
   HeartIcon,
   InfoIcon,
@@ -30,6 +33,7 @@ import {
   RotateRightIcon,
   SlidersIcon,
   TextScanIcon,
+  TrashIcon,
   WallpaperIcon,
   WarningIcon,
   ZoomInIcon,
@@ -63,10 +67,12 @@ import {
   printImage,
   readAnimatedMediaBlobUrl,
   readMotionPhotoBlobUrl,
+  renameFileByPath,
   resetEditRecipe,
   saveBinaryFile,
   saveEditRecipe,
   setAsWallpaper,
+  trashFileByPath,
 } from "@/services/tauriClient";
 import { useAppStore } from "@/stores/appStore";
 import {
@@ -101,13 +107,22 @@ function matchesShortcut(event: KeyboardEvent, binding: string | undefined): boo
   return event.key.toLowerCase() === binding.toLowerCase();
 }
 
-export function ImageViewer({ isPopout = false }: { isPopout?: boolean } = {}) {
+export function ImageViewer({
+  isPopout = false,
+  onOpenGallery,
+}: {
+  isPopout?: boolean;
+  onOpenGallery?: () => void;
+} = {}) {
   const {
     viewerPath,
     viewerSiblings,
     closeImageViewer,
     navigateViewer,
     goToViewerIndex,
+    removeViewerSibling,
+    replaceViewerSibling,
+    refreshLibrary,
     libraryItems,
     toggleFavorite,
     revealItemInExplorer,
@@ -128,18 +143,25 @@ export function ImageViewer({ isPopout = false }: { isPopout?: boolean } = {}) {
   const [motionVideoUrl, setMotionVideoUrl] = useState<string | null>(null);
   const [playingMotion, setPlayingMotion] = useState(false);
   const [externalMenuOpen, setExternalMenuOpen] = useState(false);
+  const [openWithOpen, setOpenWithOpen] = useState(false);
+  const [renameOpen, setRenameOpen] = useState(false);
+  const [renameValue, setRenameValue] = useState("");
   const actionsMenuRef = useRef<HTMLDivElement | null>(null);
+  const openWithRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    if (!externalMenuOpen) return;
+    if (!externalMenuOpen && !openWithOpen) return;
     const onDown = (e: MouseEvent) => {
-      if (actionsMenuRef.current && !actionsMenuRef.current.contains(e.target as Node)) {
+      if (externalMenuOpen && actionsMenuRef.current && !actionsMenuRef.current.contains(e.target as Node)) {
         setExternalMenuOpen(false);
+      }
+      if (openWithOpen && openWithRef.current && !openWithRef.current.contains(e.target as Node)) {
+        setOpenWithOpen(false);
       }
     };
     window.addEventListener("mousedown", onDown);
     return () => window.removeEventListener("mousedown", onDown);
-  }, [externalMenuOpen]);
+  }, [externalMenuOpen, openWithOpen]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [naturalSize, setNaturalSize] = useState<{ w: number; h: number } | null>(null);
@@ -694,6 +716,44 @@ export function ImageViewer({ isPopout = false }: { isPopout?: boolean } = {}) {
       .catch(() => showToast("Could not save adjustments"));
   }, [libraryItem, history, showToast]);
 
+  const handleTrashCurrent = useCallback(async () => {
+    if (!viewerPath) return;
+    const name = fileNameFromPath(viewerPath);
+    try {
+      await trashFileByPath(viewerPath);
+      showToast(`Moved ${name} to Recycle Bin`);
+      removeViewerSibling(viewerPath);
+      if (!isPopout) void refreshLibrary();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Could not delete file.");
+    }
+  }, [viewerPath, showToast, removeViewerSibling, isPopout, refreshLibrary]);
+
+  const handleOpenRename = useCallback(() => {
+    if (!viewerPath) return;
+    setExternalMenuOpen(false);
+    setRenameValue(fileNameFromPath(viewerPath));
+    setRenameOpen(true);
+  }, [viewerPath]);
+
+  const handleSubmitRename = useCallback(
+    async (nextRaw: string) => {
+      if (!viewerPath) return;
+      const trimmed = nextRaw.trim();
+      setRenameOpen(false);
+      if (!trimmed || trimmed === fileNameFromPath(viewerPath)) return;
+      try {
+        const updatedPath = await renameFileByPath(viewerPath, trimmed);
+        replaceViewerSibling(viewerPath, updatedPath);
+        showToast(`Renamed to ${fileNameFromPath(updatedPath)}`);
+        if (!isPopout) void refreshLibrary();
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : "Could not rename file.");
+      }
+    },
+    [viewerPath, replaceViewerSibling, showToast, isPopout, refreshLibrary]
+  );
+
   useEffect(() => {
     if (!viewerPath || compareOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -727,13 +787,27 @@ export function ImageViewer({ isPopout = false }: { isPopout?: boolean } = {}) {
 
       if (event.key === "Escape") {
         event.preventDefault();
-        if (slideshowActive) {
+        if (renameOpen) {
+          setRenameOpen(false);
+        } else if (slideshowActive) {
           setSlideshowActive(false);
         } else if (isFullscreen) {
           void toggleFullscreen();
         } else {
           void handleClose();
         }
+        return;
+      }
+
+      if (event.key === "Delete") {
+        event.preventDefault();
+        void handleTrashCurrent();
+        return;
+      }
+
+      if (event.key === "F2") {
+        event.preventDefault();
+        handleOpenRename();
         return;
       }
 
@@ -812,6 +886,9 @@ export function ImageViewer({ isPopout = false }: { isPopout?: boolean } = {}) {
     rotateBy,
     toggleFlipH,
     toggleFlipV,
+    renameOpen,
+    handleTrashCurrent,
+    handleOpenRename,
   ]);
 
   // Native non-passive wheel listener so mouse wheel & trackpad pinch-zoom never leak to WebView2
@@ -1391,6 +1468,16 @@ export function ImageViewer({ isPopout = false }: { isPopout?: boolean } = {}) {
               </button>
             </Tooltip>
           )}
+          <Tooltip label="Delete (Recycle Bin)">
+            <button
+              type="button"
+              className="vw-icon-pill vw-icon-pill--danger"
+              onClick={() => void handleTrashCurrent()}
+              aria-label="Move to Recycle Bin"
+            >
+              <TrashIcon size={15} />
+            </button>
+          </Tooltip>
           <Tooltip label="Copy image">
             <button
               type="button"
@@ -1479,6 +1566,14 @@ export function ImageViewer({ isPopout = false }: { isPopout?: boolean } = {}) {
                   type="button"
                   role="menuitem"
                   className="popover-item"
+                  onClick={handleOpenRename}
+                >
+                  <span className="vw-menu-row"><EditIcon size={14} /> Rename…</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="popover-item"
                   onClick={() => {
                     setExternalMenuOpen(false);
                     setCompareOpen(true);
@@ -1486,7 +1581,7 @@ export function ImageViewer({ isPopout = false }: { isPopout?: boolean } = {}) {
                 >
                   <span className="vw-menu-row"><CompareIcon size={14} /> Compare side by side</span>
                 </button>
-                {!isPopout && viewerSiblings.length > 1 && (
+                {viewerSiblings.length > 1 && (
                   <button
                     type="button"
                     role="menuitem"
@@ -1574,19 +1669,47 @@ export function ImageViewer({ isPopout = false }: { isPopout?: boolean } = {}) {
                 >
                   <span className="vw-menu-row"><ExternalEditIcon size={14} /> Open with another app…</span>
                 </button>
+                {onOpenGallery && (
+                  <>
+                    <div className="popover-divider" />
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="popover-item"
+                      onClick={() => {
+                        setExternalMenuOpen(false);
+                        onOpenGallery();
+                      }}
+                    >
+                      <span className="vw-menu-row"><GridIcon size={14} /> Open Photos Gallery</span>
+                    </button>
+                  </>
+                )}
+                <div className="popover-divider" />
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="popover-item popover-item--danger"
+                  onClick={() => {
+                    setExternalMenuOpen(false);
+                    void handleTrashCurrent();
+                  }}
+                >
+                  <span className="vw-menu-row"><TrashIcon size={14} /> Move to Recycle Bin</span>
+                </button>
               </div>
             )}
           </div>
         </div>
 
-        {/* Zone 3: Counter + Filmstrip + Fullscreen */}
+        {/* Zone 3: Counter + Filmstrip + Open with + Fullscreen */}
         <div className="vw-header-right">
-          {!isPopout && viewerSiblings.length > 1 && currentIndex >= 0 && (
+          {viewerSiblings.length > 1 && currentIndex >= 0 && (
             <span className="vw-counter-pill">
               {currentIndex + 1} / {viewerSiblings.length}
             </span>
           )}
-          {!isPopout && viewerSiblings.length > 1 && (
+          {viewerSiblings.length > 1 && (
             <Tooltip label={showFilmstrip ? "Hide filmstrip" : "Show filmstrip"}>
               <button
                 type="button"
@@ -1599,6 +1722,56 @@ export function ImageViewer({ isPopout = false }: { isPopout?: boolean } = {}) {
               </button>
             </Tooltip>
           )}
+          <div className="popover-anchor" ref={openWithRef}>
+            <button
+              type="button"
+              className="vw-openwith-btn"
+              onClick={() => setOpenWithOpen((p) => !p)}
+              aria-expanded={openWithOpen}
+              aria-label="Open with"
+            >
+              <span>Open with</span>
+              <ChevronDownIcon size={12} />
+            </button>
+            {openWithOpen && (
+              <div className="popover vw-more-menu" role="menu" aria-label="Open with">
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="popover-item"
+                  onClick={() => {
+                    setOpenWithOpen(false);
+                    openInExternalEditor(viewerPath, "paint").catch((err) => showToast(String(err)));
+                  }}
+                >
+                  <span className="vw-menu-row"><ExternalEditIcon size={14} /> Paint</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="popover-item"
+                  onClick={() => {
+                    setOpenWithOpen(false);
+                    openInExternalEditor(viewerPath, "choose").catch((err) => showToast(String(err)));
+                  }}
+                >
+                  <span className="vw-menu-row"><ExternalEditIcon size={14} /> Choose another app…</span>
+                </button>
+                <div className="popover-divider" />
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="popover-item"
+                  onClick={() => {
+                    setOpenWithOpen(false);
+                    void revealItemInExplorer(viewerPath);
+                  }}
+                >
+                  <span className="vw-menu-row"><FolderOpenIcon size={14} /> Reveal in Explorer</span>
+                </button>
+              </div>
+            )}
+          </div>
           <Tooltip label={isFullscreen ? "Exit fullscreen" : "Fullscreen"}>
             <button
               type="button"
@@ -1638,7 +1811,7 @@ export function ImageViewer({ isPopout = false }: { isPopout?: boolean } = {}) {
             </div>
           )}
 
-          {!isPopout && viewerSiblings.length > 1 && (
+          {viewerSiblings.length > 1 && (
             <>
               <button
                 type="button"
@@ -1869,13 +2042,51 @@ export function ImageViewer({ isPopout = false }: { isPopout?: boolean } = {}) {
         )}
       </div>
 
-      {!isPopout && showFilmstrip && !isFullscreen && viewerSiblings.length > 1 && (
+      {showFilmstrip && !isFullscreen && viewerSiblings.length > 1 && (
         <FilmstripBar
           siblings={viewerSiblings}
           currentIndex={currentIndex}
           libraryByPath={libraryByPath}
           onSelectIndex={goToViewerIndex}
         />
+      )}
+
+      {renameOpen && (
+        <div
+          className="modal-backdrop"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setRenameOpen(false);
+          }}
+        >
+          <form
+            className="modal-card"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void handleSubmitRename(renameValue);
+            }}
+          >
+            <h2 className="modal-title">Rename file</h2>
+            <p className="modal-desc">
+              Rename <strong>{displayName}</strong> on disk.
+            </p>
+            <input
+              type="text"
+              className="modal-input"
+              value={renameValue}
+              autoFocus
+              onChange={(e) => setRenameValue(e.target.value)}
+              aria-label="New filename"
+            />
+            <div className="modal-actions">
+              <button type="button" className="outline-btn" onClick={() => setRenameOpen(false)}>
+                Cancel
+              </button>
+              <button type="submit" className="secondary-btn" style={{ marginTop: 0 }}>
+                Rename
+              </button>
+            </div>
+          </form>
+        </div>
       )}
 
       {compareOpen && (

@@ -8,11 +8,12 @@ import {
   HeartIcon,
   ImageIcon,
   LayersIcon,
+  PopoutIcon,
   PrintIcon,
   TrashIcon,
   WallpaperIcon,
 } from "@/components/Icons";
-import { copyImageToClipboard, printImage, setAsWallpaper } from "@/services/tauriClient";
+import { copyImageToClipboard, openPopoutWindow, printImage, setAsWallpaper } from "@/services/tauriClient";
 import { useAppStore } from "@/stores/appStore";
 import { MediaItem } from "@/types";
 
@@ -64,6 +65,15 @@ export function useItemActions(options: UseItemActionsOptions = {}) {
           label: "Open in viewer",
           icon: <ImageIcon size={15} />,
           onClick: () => openFromLibraryList(item.path, siblingPaths),
+        },
+        {
+          id: "open-window",
+          label: "Open in new window",
+          icon: <PopoutIcon size={15} />,
+          onClick: () => {
+            const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+            openPopoutWindow(item.path, isDark).catch((err) => showToast(String(err)));
+          },
         },
         {
           id: "fav",
@@ -144,11 +154,13 @@ export function useItemActions(options: UseItemActionsOptions = {}) {
         },
         {
           id: "delete",
-          label: "Move to Recycle Bin…",
+          label: "Move to Recycle Bin",
           icon: <TrashIcon size={15} />,
           danger: true,
           dividerBefore: true,
-          onClick: () => setModal({ kind: "delete", item }),
+          onClick: () => {
+            void trashItemFile(item).then(() => options.onAfterMutate?.());
+          },
         }
       );
 

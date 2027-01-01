@@ -277,6 +277,29 @@ impl Database {
         Ok(())
     }
 
+    pub fn update_media_path_and_name_by_path(
+        &self,
+        old_path: &str,
+        new_path: &str,
+        new_name: &str,
+        new_ext: &str,
+    ) -> Result<(), String> {
+        let conn = self.conn.lock().map_err(|_| "Database lock poisoned".to_string())?;
+        conn.execute(
+            "UPDATE media_items SET path = ?1, file_name = ?2, extension = ?3 WHERE path = ?4",
+            params![new_path, new_name, new_ext, old_path],
+        )
+        .map_err(|err| format!("Failed to update media filename by path: {err}"))?;
+        Ok(())
+    }
+
+    pub fn delete_media_row_by_path(&self, path: &str) -> Result<(), String> {
+        let conn = self.conn.lock().map_err(|_| "Database lock poisoned".to_string())?;
+        conn.execute("DELETE FROM media_items WHERE path = ?1", params![path])
+            .map_err(|err| format!("Failed to delete media row by path: {err}"))?;
+        Ok(())
+    }
+
     pub fn load_edit_recipe_json(&self, item_id: i64) -> Result<Option<String>, String> {
         let conn = self.conn.lock().map_err(|_| "Database lock poisoned".to_string())?;
         conn.query_row(

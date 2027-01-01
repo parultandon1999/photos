@@ -114,3 +114,40 @@ pub fn trash_media_file(state: State<'_, AppState>, item_id: i64) -> Result<(), 
     state.db.delete_media_row(item_id)?;
     Ok(())
 }
+
+/// Move any image/video file to the OS Recycle Bin by disk path (works even in standalone viewer mode
+/// before or without indexing). Also removes the SQLite row if indexed.
+#[tauri::command]
+pub fn trash_file_by_path(state: State<'_, AppState>, path: String) -> Result<(), String> {
+    let trimmed = path.trim();
+    let file_path = PathBuf::from(trimmed);
+    move_to_trash(&file_path)?;
+    let _ = state.db.delete_media_row_by_path(trimmed);
+    Ok(())
+}
+
+/// Rename any image/video file safely by disk path without overwriting existing files.
+/// Also updates the SQLite row if indexed.
+#[tauri::command]
+pub fn rename_file_by_path(
+    state: State<'_, AppState>,
+    path: String,
+    new_name: String,
+) -> Result<String, String> {
+    let old_trimmed = path.trim();
+    let current = PathBuf::from(old_trimmed);
+    let updated = rename_file_safely(&current, &new_name)?;
+    let updated_str = updated.to_string_lossy().into_owned();
+    let final_name = updated
+        .file_name()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or(new_name);
+    let final_ext = updated
+        .extension()
+        .map(|s| s.to_string_lossy().to_ascii_lowercase())
+        .unwrap_or_default();
+    let _ = state
+        .db
+        .update_media_path_and_name_by_path(old_trimmed, &updated_str, &final_name, &final_ext);
+    Ok(updated_str)
+}
