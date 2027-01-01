@@ -706,3 +706,12 @@ export function HistoryIcon({ size = 14, className }: IconProps) {
     </svg>
   );
 }
+
+export function PanelLeftIcon({ size = 18, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <rect x="3.5" y="4.5" width="17" height="15" rx="2.5" />
+      <path d="M9.5 4.5v15" />
+    </svg>
+  );
+}

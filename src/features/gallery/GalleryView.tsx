@@ -52,11 +52,36 @@ export function GalleryView() {
           <h1 className="page-title">All Photos</h1>
           <p className="page-subtitle">
             {libraryTotal.toLocaleString()} {libraryTotal === 1 ? "item" : "items"}
-            {formatFilter !== "all" ? ` · Filtered: ${formatFilter.toUpperCase()}` : ""}
+            {formatFilter !== "all" ? ` · ${formatFilter.toUpperCase()}` : ""}
           </p>
         </div>
         <Toolbar />
       </div>
+
+      {(libraryItems.length > 0 || formatFilter !== "all") && (
+        <div className="pg-chip-strip" role="tablist" aria-label="Quick format filters">
+          {[
+            { id: "all", label: "All Media" },
+            { id: "jpeg", label: "JPEG" },
+            { id: "png", label: "PNG" },
+            { id: "webp", label: "WebP" },
+            { id: "heic", label: "HEIC" },
+            { id: "raw", label: "RAW" },
+            { id: "gif", label: "GIF" },
+          ].map((chip) => (
+            <button
+              key={chip.id}
+              type="button"
+              role="tab"
+              aria-selected={formatFilter === chip.id}
+              className={formatFilter === chip.id ? "pg-chip pg-chip--active" : "pg-chip"}
+              onClick={() => setFormatFilter(chip.id)}
+            >
+              {chip.label}
+            </button>
+          ))}
+        </div>
+      )}
 
       {(searchQuery || formatFilter !== "all") && (
         <div className="active-filters-bar" aria-label="Active filters">

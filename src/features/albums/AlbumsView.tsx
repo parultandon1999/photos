@@ -1,5 +1,15 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowLeftIcon, EditIcon, LayersIcon, PlusIcon, TrashIcon } from "@/components/Icons";
+import { ReactNode, useCallback, useEffect, useMemo, useState } from "react";
+import {
+  ArrowLeftIcon,
+  CropIcon,
+  EditIcon,
+  HistoryIcon,
+  ImageIcon,
+  LayersIcon,
+  PlusIcon,
+  SparkleIcon,
+  TrashIcon,
+} from "@/components/Icons";
 import { Tooltip } from "@/components/Tooltip";
 import { AdaptiveGrid } from "@/features/gallery/AdaptiveGrid";
 import { ThumbnailImage } from "@/features/gallery/ThumbnailImage";
@@ -7,17 +17,23 @@ import { useItemActions } from "@/hooks/useItemActions";
 import { queryLibraryItems } from "@/services/tauriClient";
 import { useAppStore } from "@/stores/appStore";
 import { Album, MediaItem, SmartCollectionId } from "@/types";
+import { formatShortDate } from "@/utils/formatters";
 
 type ActiveCollection =
   | { kind: "album"; album: Album }
   | { kind: "smart"; id: SmartCollectionId; label: string }
   | null;
 
-const SMART_DEFS: Array<{ id: SmartCollectionId; label: string }> = [
-  { id: "recent", label: "Recently Added" },
-  { id: "large", label: "Large Images (8MP+)" },
-  { id: "raw", label: "RAW Images" },
-  { id: "screenshots", label: "Screenshots" },
+const SMART_DEFS: Array<{
+  id: SmartCollectionId;
+  label: string;
+  sub: string;
+  icon: ReactNode;
+}> = [
+  { id: "recent", label: "Recently Added", sub: "Newest imports", icon: <HistoryIcon size={18} /> },
+  { id: "large", label: "Large Images", sub: "8MP and above", icon: <SparkleIcon size={18} /> },
+  { id: "raw", label: "RAW Negatives", sub: "Camera originals", icon: <ImageIcon size={18} /> },
+  { id: "screenshots", label: "Screenshots", sub: "Screen captures", icon: <CropIcon size={18} /> },
 ];
 
 export function AlbumsView() {
@@ -114,21 +130,23 @@ export function AlbumsView() {
               <Tooltip label="Rename album">
                 <button
                   type="button"
-                  className="icon-btn"
+                  className="pg-action-pill"
                   onClick={() => setRenameTarget({ album: active.album, value: active.album.name })}
                   aria-label="Rename album"
                 >
-                  <EditIcon size={16} />
+                  <EditIcon size={14} />
+                  <span>Rename</span>
                 </button>
               </Tooltip>
               <Tooltip label="Delete album (keeps photos)">
                 <button
                   type="button"
-                  className="icon-btn"
+                  className="pg-action-pill"
                   onClick={() => setDeleteTarget(active.album)}
                   aria-label="Delete album"
                 >
-                  <TrashIcon size={16} />
+                  <TrashIcon size={14} />
+                  <span>Delete</span>
                 </button>
               </Tooltip>
             </div>
@@ -245,21 +263,18 @@ export function AlbumsView() {
         <div className="page-header-left">
           <h1 className="page-title">Albums</h1>
           <p className="page-subtitle">
-            {albums.length} {albums.length === 1 ? "album" : "albums"}
+            {albums.length} custom {albums.length === 1 ? "album" : "albums"} · 4 smart collections
           </p>
         </div>
-        <div className="toolbar">
-          <Tooltip label="Create album">
-            <button
-              type="button"
-              className="primary-circle-btn"
-              onClick={() => setCreateOpen(true)}
-              aria-label="Create album"
-            >
-              <PlusIcon size={18} />
-            </button>
-          </Tooltip>
-        </div>
+        <button
+          type="button"
+          className="st-auto-btn"
+          style={{ width: "auto", padding: "0 16px", height: 36 }}
+          onClick={() => setCreateOpen(true)}
+        >
+          <PlusIcon size={15} />
+          <span>New album</span>
+        </button>
       </div>
 
       <div className="date-group-header">
@@ -267,16 +282,20 @@ export function AlbumsView() {
         <span className="date-group-rule" aria-hidden="true" />
       </div>
 
-      <div className="smart-strip">
+      <div className="pg-smart-grid">
         {SMART_DEFS.map((def) => (
           <button
             key={def.id}
             type="button"
-            className="smart-card"
+            className="pg-smart-card"
             onClick={() => setActive({ kind: "smart", id: def.id, label: def.label })}
           >
-            <span className="smart-card-label">{def.label}</span>
-            <span className="smart-card-count">{countForSmart(def.id).toLocaleString()}</span>
+            <span className="pg-smart-icon">{def.icon}</span>
+            <span className="pg-smart-text">
+              <span className="pg-smart-title">{def.label}</span>
+              <span className="pg-smart-sub">{def.sub}</span>
+            </span>
+            <span className="pg-smart-count">{countForSmart(def.id).toLocaleString()}</span>
           </button>
         ))}
       </div>
@@ -295,9 +314,14 @@ export function AlbumsView() {
           <p className="empty-state-description">
             Create an album to curate photos without duplicating files on disk.
           </p>
-          <button type="button" className="secondary-btn" onClick={() => setCreateOpen(true)}>
+          <button
+            type="button"
+            className="st-auto-btn"
+            style={{ width: "auto", padding: "0 18px", marginTop: 14 }}
+            onClick={() => setCreateOpen(true)}
+          >
             <PlusIcon size={15} />
-            <span>New album</span>
+            <span>Create first album</span>
           </button>
         </div>
       ) : (
@@ -339,19 +363,20 @@ export function AlbumsView() {
               <button
                 key={album.id}
                 type="button"
-                className="album-card"
+                className="pg-album-card"
                 onClick={() => setActive({ kind: "album", album })}
               >
-                <div className="album-cover">
+                <div className="pg-album-cover">
                   {fakeCoverItem ? (
                     <ThumbnailImage item={fakeCoverItem} />
                   ) : (
-                    <LayersIcon size={24} />
+                    <LayersIcon size={26} />
                   )}
+                  <span className="pg-album-count-pill">{album.itemCount}</span>
                 </div>
-                <div className="album-card-meta">
-                  <span className="album-card-name">{album.name}</span>
-                  <span className="album-card-count">{album.itemCount}</span>
+                <div className="pg-album-meta">
+                  <span className="pg-album-name">{album.name}</span>
+                  <span className="pg-album-sub">Updated {formatShortDate(album.updatedAt)}</span>
                 </div>
               </button>
             );
@@ -378,7 +403,7 @@ export function AlbumsView() {
             }}
           >
             <h2 className="modal-title">New album</h2>
-            <p className="modal-desc">Organize photos into a virtual album stored in SQLite.</p>
+            <p className="modal-desc">Organize photos into a virtual album stored locally in SQLite.</p>
             <input
               type="text"
               className="modal-input"

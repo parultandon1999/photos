@@ -34,6 +34,25 @@ function WorkspaceRouter() {
 
   const [isDragOver, setIsDragOver] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
+  const [sidebarExpanded, setSidebarExpanded] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem("photos.sidebarExpanded") === "1";
+    } catch {
+      return false;
+    }
+  });
+
+  const handleToggleSidebar = useCallback(() => {
+    setSidebarExpanded((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem("photos.sidebarExpanded", next ? "1" : "0");
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
+  }, []);
 
   // Global Ctrl+K Command Palette shortcut
   useEffect(() => {
@@ -144,10 +163,14 @@ function WorkspaceRouter() {
       : 0;
 
   return (
-    <div className="app-shell">
+    <div className={sidebarExpanded ? "app-shell app-shell--sidebar-expanded" : "app-shell"}>
       <LaunchSplash ready={settingsReady} />
       <TitleBar onOpenCommand={() => setCommandOpen(true)} />
-      <Sidebar onOpenCommand={() => setCommandOpen(true)} />
+      <Sidebar
+        expanded={sidebarExpanded}
+        onToggleExpand={handleToggleSidebar}
+        onOpenCommand={() => setCommandOpen(true)}
+      />
       <main className="workspace">
         <ErrorBoundary>{renderView()}</ErrorBoundary>
       </main>

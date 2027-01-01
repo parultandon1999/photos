@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
-import { PersonIcon, RefreshIcon } from "@/components/Icons";
+import { PersonIcon, RefreshIcon, SparkleIcon } from "@/components/Icons";
 import { AdaptiveGrid } from "@/features/gallery/AdaptiveGrid";
 import { useItemActions } from "@/hooks/useItemActions";
 import {
@@ -73,21 +73,26 @@ export function PeopleView() {
   const densityGap =
     settings.density === "compact" ? 6 : settings.density === "spacious" ? 14 : 10;
 
+  const pct =
+    progress && progress.total > 0
+      ? Math.min(100, Math.round((progress.scanned / progress.total) * 100))
+      : 0;
+
   return (
     <section aria-label="People">
       <div className="page-header">
         <div className="page-header-left">
           <h1 className="page-title">People</h1>
           <p className="page-subtitle">
-            Local offline face detection via Windows.Media.FaceAnalysis
-            {counts.unscanned > 0 ? ` · ${counts.unscanned} unscanned` : ""}
+            Offline face detection via Windows.Media.FaceAnalysis
+            {counts.unscanned > 0 ? ` · ${counts.unscanned.toLocaleString()} unscanned` : ""}
           </p>
         </div>
 
         <button
           type="button"
-          className="secondary-btn"
-          style={{ marginTop: 0 }}
+          className={cn("st-auto-btn", Boolean(progress) && "st-auto-btn--busy")}
+          style={{ width: "auto", padding: "0 16px", height: 36 }}
           disabled={Boolean(progress)}
           onClick={() => {
             scanFacesInLibrary()
@@ -97,37 +102,69 @@ export function PeopleView() {
         >
           <RefreshIcon size={14} />
           <span>
-            {progress
-              ? `Scanning ${progress.scanned}/${progress.total}…`
-              : "Scan for people"}
+            {progress ? `Scanning ${pct}%…` : "Scan for people"}
           </span>
         </button>
       </div>
 
-      <div className="smart-strip" style={{ marginBottom: 24 }}>
+      {progress && (
+        <div className="pg-scan-card" role="status" aria-live="polite">
+          <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, fontWeight: 500 }}>
+            <span>Analyzing photos offline… ({progress.scanned} / {progress.total})</span>
+            <span style={{ fontFamily: "var(--font-mono)", color: "var(--text-muted)" }}>
+              {progress.foundPeople} found · {pct}%
+            </span>
+          </div>
+          <div className="pg-folder-bar">
+            <div className="pg-folder-bar-fill" style={{ width: `${pct}%` }} />
+          </div>
+        </div>
+      )}
+
+      <div className="pg-smart-grid">
         <button
           type="button"
-          className={cn("smart-card", tab === "any" && "popover-item--active")}
+          className={cn("pg-smart-card", tab === "any" && "pg-smart-card--active")}
           onClick={() => setTab("any")}
         >
-          <span className="smart-card-label">All People</span>
-          <span className="smart-card-count">{counts.anyPeople}</span>
+          <span className="pg-smart-icon">
+            <PersonIcon size={18} />
+          </span>
+          <span className="pg-smart-text">
+            <span className="pg-smart-title">All People</span>
+            <span className="pg-smart-sub">1 or more faces</span>
+          </span>
+          <span className="pg-smart-count">{counts.anyPeople}</span>
         </button>
+
         <button
           type="button"
-          className={cn("smart-card", tab === "single" && "popover-item--active")}
+          className={cn("pg-smart-card", tab === "single" && "pg-smart-card--active")}
           onClick={() => setTab("single")}
         >
-          <span className="smart-card-label">Portraits (1 person)</span>
-          <span className="smart-card-count">{counts.portraits}</span>
+          <span className="pg-smart-icon">
+            <SparkleIcon size={18} />
+          </span>
+          <span className="pg-smart-text">
+            <span className="pg-smart-title">Portraits</span>
+            <span className="pg-smart-sub">Solo shots</span>
+          </span>
+          <span className="pg-smart-count">{counts.portraits}</span>
         </button>
+
         <button
           type="button"
-          className={cn("smart-card", tab === "group" && "popover-item--active")}
+          className={cn("pg-smart-card", tab === "group" && "pg-smart-card--active")}
           onClick={() => setTab("group")}
         >
-          <span className="smart-card-label">Group Photos (2+)</span>
-          <span className="smart-card-count">{counts.groups}</span>
+          <span className="pg-smart-icon">
+            <PersonIcon size={18} />
+          </span>
+          <span className="pg-smart-text">
+            <span className="pg-smart-title">Group Photos</span>
+            <span className="pg-smart-sub">2 or more people</span>
+          </span>
+          <span className="pg-smart-count">{counts.groups}</span>
         </button>
       </div>
 
@@ -138,7 +175,7 @@ export function PeopleView() {
           </div>
           <h2 className="empty-state-title">No photos with detected faces</h2>
           <p className="empty-state-description">
-            Click <strong>Scan for people</strong> to detect faces offline using Windows&apos; built-in FaceDetector. No images leave your computer. (Detects presence &amp; count; biometric identity naming is not performed.)
+            Click <strong>Scan for people</strong> to detect faces offline using Windows&apos; built-in FaceDetector. No images leave your computer. (Detects face presence &amp; count; biometric identity naming is not performed.)
           </p>
         </div>
       ) : (

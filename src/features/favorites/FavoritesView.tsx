@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { HeartIcon } from "@/components/Icons";
+import { HeartIcon, PlayIcon } from "@/components/Icons";
 import { EmptyState } from "@/components/EmptyState";
 import { Toolbar } from "@/components/Toolbar";
 import { AdaptiveGrid } from "@/features/gallery/AdaptiveGrid";
@@ -7,7 +7,7 @@ import { MediaListView } from "@/features/gallery/MediaListView";
 import { useItemActions } from "@/hooks/useItemActions";
 import { useAppStore } from "@/stores/appStore";
 import { MediaItem } from "@/types";
-import { groupItemsByDate } from "@/utils/formatters";
+import { formatBytes, groupItemsByDate } from "@/utils/formatters";
 
 export function FavoritesView() {
   const {
@@ -25,6 +25,16 @@ export function FavoritesView() {
     () => libraryItems.filter((item) => item.isFavorite),
     [libraryItems]
   );
+
+  const stats = useMemo(() => {
+    let totalBytes = 0;
+    const formats = new Set<string>();
+    for (const item of favorites) {
+      totalBytes += item.sizeBytes;
+      formats.add(item.formatLabel);
+    }
+    return { totalBytes, formatCount: formats.size };
+  }, [favorites]);
 
   const densityGap =
     settings.density === "compact" ? 6 : settings.density === "spacious" ? 14 : 10;
@@ -46,17 +56,49 @@ export function FavoritesView() {
         <div className="page-header-left">
           <h1 className="page-title">Favorites</h1>
           <p className="page-subtitle">
-            {favorites.length.toLocaleString()} {favorites.length === 1 ? "item" : "items"}
+            {favorites.length.toLocaleString()} curated {favorites.length === 1 ? "photo" : "photos"}
           </p>
         </div>
-        <Toolbar />
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          {favorites.length > 0 && (
+            <button
+              type="button"
+              className="pg-action-pill"
+              onClick={() => openFromLibraryList(favorites[0].path, siblingPaths)}
+            >
+              <PlayIcon size={13} />
+              <span>Browse</span>
+            </button>
+          )}
+          <Toolbar />
+        </div>
       </div>
+
+      {favorites.length > 0 && (
+        <div className="pg-summary-bar">
+          <div className="pg-stat-card">
+            <span className="pg-stat-label">
+              <HeartIcon size={12} />
+              <span>Saved Favorites</span>
+            </span>
+            <span className="pg-stat-val">{favorites.length.toLocaleString()}</span>
+          </div>
+          <div className="pg-stat-card">
+            <span className="pg-stat-label">Combined Size</span>
+            <span className="pg-stat-val">{formatBytes(stats.totalBytes)}</span>
+          </div>
+          <div className="pg-stat-card">
+            <span className="pg-stat-label">Formats</span>
+            <span className="pg-stat-val">{stats.formatCount}</span>
+          </div>
+        </div>
+      )}
 
       {favorites.length === 0 ? (
         <EmptyState
           icon={<HeartIcon size={22} />}
           title="No favorites yet"
-          description="Click the heart icon on any photo tile or inside the viewer (shortcut L) to collect your favorites here."
+          description="Click the heart icon on any photo tile or inside the viewer to collect your best shots here."
         />
       ) : viewMode === "list" ? (
         <MediaListView

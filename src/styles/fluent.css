@@ -2117,6 +2117,438 @@
   }
 }
 
+/* =========================================================================
+   EXPANDABLE OPTIONAL SIDEBAR & MODERNIZED PAGE UI
+   ========================================================================= */
+
+.app-shell {
+  transition: grid-template-columns 240ms var(--ease-fluent);
+}
+
+.app-shell--sidebar-expanded {
+  grid-template-columns: 222px 1fr;
+}
+
+.sidebar--expanded {
+  align-items: stretch;
+  padding: 10px 10px 16px;
+}
+
+.sidebar-item-wrap {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
+
+.sidebar--expanded .sidebar-item-wrap {
+  justify-content: stretch;
+}
+
+.sidebar--expanded .sidebar-divider {
+  width: 100%;
+}
+
+.nav-item-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.nav-item--expanded {
+  width: 100%;
+  height: 40px;
+  padding: 0 11px;
+  justify-content: flex-start;
+  gap: 11px;
+  border-radius: 11px;
+}
+
+.nav-item-label {
+  flex: 1;
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.nav-item--active .nav-item-label {
+  font-weight: 600;
+}
+
+.nav-item-count {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--bg-input);
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.nav-item--active .nav-item-count {
+  background: var(--accent-bg);
+  color: var(--accent-fg);
+}
+
+.nav-toggle-btn {
+  color: var(--text-muted);
+}
+
+/* Quick Filter Pill Strip (Gallery & Places) */
+.pg-chip-strip {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+.pg-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 13px;
+  border-radius: 999px;
+  background: var(--studio-surface-card);
+  border: 1px solid var(--glass-border);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  box-shadow: var(--shadow-fluent-sm);
+  transition:
+    background-color 150ms var(--ease-fluent),
+    border-color 150ms var(--ease-fluent),
+    color 150ms var(--ease-fluent),
+    transform 130ms var(--ease-spring);
+}
+
+.pg-chip:hover {
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+  transform: translateY(-1px);
+}
+
+.pg-chip--active {
+  background: var(--accent-bg);
+  border-color: var(--accent-bg);
+  color: var(--accent-fg);
+  font-weight: 600;
+}
+
+.pg-chip--active:hover {
+  color: var(--accent-fg);
+}
+
+.pg-chip-count {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  opacity: 0.72;
+}
+
+/* Modern Summary Hero Bar (Favorites, Places, Folders) */
+.pg-summary-bar {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  margin-bottom: 22px;
+}
+
+.pg-stat-card {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 13px 15px;
+  border-radius: 14px;
+  background: var(--studio-surface-card);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--shadow-fluent-sm), inset 0 1px 0 var(--glass-specular);
+}
+
+.pg-stat-label {
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pg-stat-val {
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+
+/* Modern Smart Collection Cards (Albums & People) */
+.pg-smart-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+  margin-bottom: 26px;
+}
+
+.pg-smart-card {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 14px 15px;
+  border-radius: 15px;
+  background: var(--studio-surface-card);
+  border: 1.5px solid var(--glass-border);
+  box-shadow: var(--shadow-fluent-sm), inset 0 1px 0 var(--glass-specular);
+  text-align: left;
+  transition:
+    transform 180ms var(--ease-spring),
+    border-color 160ms var(--ease-fluent),
+    box-shadow 180ms var(--ease-fluent);
+}
+
+.pg-smart-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-fluent-md), inset 0 1px 0 var(--glass-specular);
+}
+
+.pg-smart-card:active {
+  transform: scale(0.98);
+}
+
+.pg-smart-card--active {
+  border-color: var(--studio-accent);
+  box-shadow: 0 0 0 2px var(--studio-accent-soft), var(--shadow-fluent-sm);
+}
+
+.pg-smart-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--bg-input);
+  color: var(--text-primary);
+  flex-shrink: 0;
+  transition: background-color 160ms var(--ease-fluent), color 160ms var(--ease-fluent);
+}
+
+.pg-smart-card--active .pg-smart-icon {
+  background: var(--accent-bg);
+  color: var(--accent-fg);
+}
+
+.pg-smart-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.pg-smart-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pg-smart-sub {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.pg-smart-count {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+/* Enhanced Album Cards */
+.pg-album-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--studio-surface-card);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--shadow-fluent-sm);
+  text-align: left;
+  transition:
+    transform 200ms var(--ease-fluent),
+    box-shadow 200ms var(--ease-fluent),
+    border-color 160ms var(--ease-fluent);
+}
+
+.pg-album-card:hover {
+  transform: translateY(-3px);
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-fluent-md);
+}
+
+.pg-album-cover {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-input);
+  color: var(--text-muted);
+}
+
+.pg-album-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 320ms var(--ease-fluent);
+}
+
+.pg-album-card:hover .pg-album-cover img {
+  transform: scale(1.05);
+}
+
+.pg-album-count-pill {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(20, 20, 19, 0.62);
+  color: #f5f4f1;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  backdrop-filter: blur(10px);
+}
+
+.pg-album-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px;
+}
+
+.pg-album-name {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pg-album-sub {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+/* Enhanced Folder Card Storage Bar */
+.pg-folder-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 18px;
+  border-radius: 16px;
+  background: var(--studio-surface-card);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--shadow-fluent-sm), inset 0 1px 0 var(--glass-specular);
+  transition:
+    transform 180ms var(--ease-fluent),
+    box-shadow 180ms var(--ease-fluent),
+    border-color 160ms var(--ease-fluent);
+}
+
+.pg-folder-card:hover {
+  transform: translateY(-1px);
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-fluent-md);
+}
+
+.pg-folder-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.pg-folder-bar {
+  height: 4px;
+  width: 100%;
+  border-radius: 999px;
+  background: var(--bg-input);
+  overflow: hidden;
+}
+
+.pg-folder-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--studio-accent);
+  transition: width 360ms var(--ease-fluent);
+}
+
+/* People Live Scan Card */
+.pg-scan-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 15px;
+  margin-bottom: 18px;
+  border-radius: 13px;
+  background: var(--studio-surface-card);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--shadow-fluent-sm);
+}
+
+.pg-action-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 13px;
+  border-radius: 999px;
+  background: var(--studio-surface-card);
+  border: 1px solid var(--glass-border);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-primary);
+  box-shadow: var(--shadow-fluent-sm);
+  transition:
+    transform 140ms var(--ease-spring),
+    border-color 150ms var(--ease-fluent),
+    background-color 150ms var(--ease-fluent);
+}
+
+.pg-action-pill:hover:not(:disabled) {
+  border-color: var(--border-strong);
+  transform: translateY(-1px);
+}
+
+.pg-action-pill:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.pg-live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--studio-ok);
+  animation: fluent-pulse-dot 2.2s ease-in-out infinite;
+}
+
 /* Respect reduced motion globally */
 :root[data-motion="reduced"] .workspace > *,
 :root[data-motion="reduced"] .viewer-overlay,
