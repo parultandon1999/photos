@@ -46,6 +46,7 @@ import {
   decodeImageToBlobUrl,
   extractOcrText,
   getImageHistogram,
+  hasOptionalOnnxModel,
   inspectImage,
   isTauriEnvironment,
   loadEditRecipe,
@@ -705,6 +706,7 @@ export function ImageViewer() {
       if (!viewerPath) return;
       setStudioBusy(true);
       try {
+        const usedAi = await hasOptionalOnnxModel().catch(() => false);
         const url = await applyBackgroundRemove(
           viewerPath,
           inspection?.exif.orientation ?? null,
@@ -714,7 +716,11 @@ export function ImageViewer() {
           if (prev) URL.revokeObjectURL(prev);
           return url;
         });
-        showToast("Background removed offline");
+        showToast(
+          usedAi
+            ? "Background removed offline with RMBG-1.4 AI"
+            : "Background removed offline (edge-aware mode)"
+        );
       } catch (err) {
         showToast(String(err));
       } finally {

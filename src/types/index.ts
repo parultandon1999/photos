@@ -331,6 +331,19 @@ export interface BgRemoveOptions {
   blurRadius: number;
 }
 
+export interface BgModelStatus {
+  installed: boolean;
+  modelName: string | null;
+  modelPath: string | null;
+  sizeBytes: number;
+}
+
+export interface BgModelDownloadProgress {
+  downloaded: number;
+  total: number;
+  percent: number;
+}
+
 export interface BrushStroke {
   points: Array<[number, number]>;
   radius: number;

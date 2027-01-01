@@ -5,6 +5,7 @@ import {
   AppInfo,
   AppSettings,
   AutoEnhanceSuggestion,
+  BgModelStatus,
   BgRemoveOptions,
   BrushStroke,
   DEFAULT_SETTINGS,
@@ -452,4 +453,39 @@ export async function applyBrushBlur(
 export async function hasOptionalOnnxModel(): Promise<boolean> {
   if (!isTauriEnvironment()) return false;
   return invoke<boolean>("has_optional_onnx_model");
+}
+
+export async function getBgModelStatus(): Promise<BgModelStatus> {
+  if (!isTauriEnvironment()) {
+    return { installed: false, modelName: null, modelPath: null, sizeBytes: 0 };
+  }
+  return invoke<BgModelStatus>("get_bg_model_status");
+}
+
+export async function downloadBgModel(fullPrecision = false): Promise<BgModelStatus> {
+  return invoke<BgModelStatus>("download_bg_model", { fullPrecision });
+}
+
+export async function deleteBgModel(): Promise<BgModelStatus> {
+  return invoke<BgModelStatus>("delete_bg_model");
+}
+
+export async function importBgModel(sourcePath: string): Promise<BgModelStatus> {
+  return invoke<BgModelStatus>("import_bg_model", { sourcePath });
+}
+
+export async function pickOnnxModelFile(): Promise<string | null> {
+  if (!isTauriEnvironment()) return null;
+  const selected = await open({
+    multiple: false,
+    directory: false,
+    title: "Import ONNX Background Removal Model",
+    filters: [
+      {
+        name: "ONNX Model",
+        extensions: ["onnx"],
+      },
+    ],
+  });
+  return typeof selected === "string" ? selected : null;
 }

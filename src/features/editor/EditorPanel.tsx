@@ -1,13 +1,22 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { listen } from "@tauri-apps/api/event";
 import { CropIcon, DownloadIcon, RedoIcon, UndoIcon } from "@/components/Icons";
 import { Tooltip } from "@/components/Tooltip";
 import { ActiveCanvasTool, MarkupItem } from "@/features/editor/BrushOverlay";
 import {
   autoEnhanceImage,
+  deleteBgModel,
+  downloadBgModel,
   exportEditedImage,
+  getBgModelStatus,
+  importBgModel,
+  isTauriEnvironment,
   pickExportPath,
+  pickOnnxModelFile,
 } from "@/services/tauriClient";
 import {
+  BgModelDownloadProgress,
+  BgModelStatus,
   BgRemoveOptions,
   BrushStroke,
   DEFAULT_EDIT_RECIPE,
@@ -203,6 +212,86 @@ export function EditorPanel({
     backgroundMode: "transparent",
     blurRadius: 10,
   });
+
+  const [modelStatus, setModelStatus] = useState<BgModelStatus | null>(null);
+  const [modelDownloading, setModelDownloading] = useState(false);
+  const [modelProgress, setModelProgress] = useState<BgModelDownloadProgress | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void getBgModelStatus()
+      .then((status) => {
+        if (active) setModelStatus(status);
+      })
+      .catch(() => {
+        if (active) {
+          setModelStatus({ installed: false, modelName: null, modelPath: null, sizeBytes: 0 });
+        }
+      });
+
+    if (!isTauriEnvironment()) return;
+    let unlisten: (() => void) | undefined;
+    void listen<BgModelDownloadProgress>("ai:model-progress", (event) => {
+      if (active) setModelProgress(event.payload);
+    }).then((fn) => {
+      unlisten = fn;
+    });
+
+    return () => {
+      active = false;
+      if (unlisten) unlisten();
+    };
+  }, []);
+
+  const formatMb = (bytes: number) => `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+
+  const formatModelLabel = (name: string | null) => {
+    if (!name) return "AI Model";
+    if (name.includes("quantized")) return "RMBG-1.4 AI";
+    if (name.includes("rmbg-1.4")) return "RMBG-1.4 Full";
+    return name.replace(/\.onnx$/i, "");
+  };
+
+  const handleDownloadModel = async (fullPrecision: boolean) => {
+    setModelDownloading(true);
+    setModelProgress({ downloaded: 0, total: fullPrecision ? 176_153_355 : 44_403_226, percent: 0 });
+    try {
+      const next = await downloadBgModel(fullPrecision);
+      setModelStatus(next);
+      onToast(
+        fullPrecision
+          ? "Downloaded RMBG-1.4 Full AI model (ready offline)"
+          : "Downloaded RMBG-1.4 AI model (ready offline)"
+      );
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : String(err));
+    } finally {
+      setModelDownloading(false);
+      setModelProgress(null);
+    }
+  };
+
+  const handleImportModel = async () => {
+    try {
+      const sourcePath = await pickOnnxModelFile();
+      if (!sourcePath) return;
+      const next = await importBgModel(sourcePath);
+      setModelStatus(next);
+      onToast("Imported local ONNX model (ready offline)");
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const handleDeleteModel = async () => {
+    try {
+      const next = await deleteBgModel();
+      setModelStatus(next);
+      onToast("Removed AI background model");
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : String(err));
+    }
+  };
 
   const applyCropPreset = (targetRatio: number | null) => {
     if (targetRatio === null) {
@@ -430,25 +519,105 @@ export function EditorPanel({
         <>
           <div className="studio-card">
             <div className="metadata-group-label" style={{ borderBottom: "none", paddingBottom: 0 }}>
-              Background Remover (Offline)
+              Background Remover {modelStatus?.installed ? "(AI · Offline)" : "(Offline)"}
             </div>
-            <p className="studio-note">
-              Best for plain, studio, or sky backgrounds (stops at sharp edges and protects the center subject). Busy/cluttered scenes need a neural ONNX model.
-            </p>
-            <div className="editor-slider-row">
-              <div className="editor-slider-label-row">
-                <span className="editor-slider-name">Tolerance</span>
-                <span className="editor-slider-val">{bgOpts.tolerance}</span>
+
+            <div className="studio-model-box">
+              {modelStatus?.installed ? (
+                <div className="studio-model-row">
+                  <span className="studio-model-badge" title={modelStatus.modelPath ?? undefined}>
+                    <span className="studio-model-dot studio-model-dot--ready" />
+                    <span>
+                      {formatModelLabel(modelStatus.modelName)} · {formatMb(modelStatus.sizeBytes)}
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    className="scan-cancel-btn"
+                    onClick={() => void handleDeleteModel()}
+                    disabled={busy || modelDownloading}
+                  >
+                    Remove
+                  </button>
+                </div>
+              ) : modelDownloading ? (
+                <>
+                  <div className="studio-model-row">
+                    <span className="studio-model-badge">
+                      Downloading RMBG-1.4…
+                    </span>
+                    <span className="editor-slider-val">{modelProgress?.percent ?? 0}%</span>
+                  </div>
+                  <div className="studio-progress-track">
+                    <div
+                      className="studio-progress-fill"
+                      style={{ width: `${modelProgress?.percent ?? 0}%` }}
+                    />
+                  </div>
+                  {modelProgress && modelProgress.total > 0 && (
+                    <span className="studio-note">
+                      {formatMb(modelProgress.downloaded)} / {formatMb(modelProgress.total)}
+                    </span>
+                  )}
+                </>
+              ) : (
+                <>
+                  <div className="studio-model-row">
+                    <span className="studio-model-badge">
+                      <span className="studio-model-dot" />
+                      <span>Edge-aware fallback</span>
+                    </span>
+                  </div>
+                  <p className="studio-note">
+                    Download RMBG-1.4 once for accurate neural cutouts on any photo. Runs 100% locally offline after download.
+                  </p>
+                  <button
+                    type="button"
+                    className="outline-btn"
+                    style={{ width: "100%", height: 30, fontSize: 12 }}
+                    disabled={busy}
+                    onClick={() => void handleDownloadModel(false)}
+                  >
+                    Download AI Model (42 MB)
+                  </button>
+                  <div className="studio-model-actions">
+                    <button
+                      type="button"
+                      className="studio-model-link"
+                      disabled={busy}
+                      onClick={() => void handleDownloadModel(true)}
+                    >
+                      Full precision (168 MB)
+                    </button>
+                    <button
+                      type="button"
+                      className="studio-model-link"
+                      disabled={busy}
+                      onClick={() => void handleImportModel()}
+                    >
+                      Import .onnx
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+
+            {!modelStatus?.installed && (
+              <div className="editor-slider-row">
+                <div className="editor-slider-label-row">
+                  <span className="editor-slider-name">Tolerance</span>
+                  <span className="editor-slider-val">{bgOpts.tolerance}</span>
+                </div>
+                <input
+                  type="range"
+                  className="range-slider"
+                  min={8}
+                  max={95}
+                  value={bgOpts.tolerance}
+                  onChange={(e) => setBgOpts({ ...bgOpts, tolerance: Number(e.target.value) })}
+                />
               </div>
-              <input
-                type="range"
-                className="range-slider"
-                min={8}
-                max={95}
-                value={bgOpts.tolerance}
-                onChange={(e) => setBgOpts({ ...bgOpts, tolerance: Number(e.target.value) })}
-              />
-            </div>
+            )}
             <div className="editor-slider-row">
               <div className="editor-slider-label-row">
                 <span className="editor-slider-name">Edge Feather</span>
@@ -484,10 +653,14 @@ export function EditorPanel({
               type="button"
               className="secondary-btn"
               style={{ marginTop: 2, height: 32, fontSize: 12 }}
-              disabled={busy}
+              disabled={busy || modelDownloading}
               onClick={() => void onRunBgRemove(bgOpts)}
             >
-              {busy ? "Processing…" : "Remove background"}
+              {busy
+                ? modelStatus?.installed
+                  ? "Running AI cutout…"
+                  : "Processing…"
+                : "Remove background"}
             </button>
           </div>
 
