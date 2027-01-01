@@ -24,10 +24,14 @@ import { HistoryEntry } from "@/features/editor/useEditHistory";
 import {
   autoEnhanceImage,
   deleteBgModel,
+  deleteLamaModel,
   downloadBgModel,
+  downloadLamaModel,
   exportEditedImage,
   getBgModelStatus,
+  getLamaModelStatus,
   importBgModel,
+  importLamaModel,
   isTauriEnvironment,
   pickExportPath,
   pickOnnxModelFile,
@@ -272,6 +276,11 @@ export function EditorPanel({
   const [modelProgress, setModelProgress] = useState<BgModelDownloadProgress | null>(null);
   const [modelError, setModelError] = useState<string | null>(null);
 
+  const [lamaStatus, setLamaStatus] = useState<BgModelStatus | null>(null);
+  const [lamaDownloading, setLamaDownloading] = useState(false);
+  const [lamaProgress, setLamaProgress] = useState<BgModelDownloadProgress | null>(null);
+  const [lamaError, setLamaError] = useState<string | null>(null);
+
   useEffect(() => {
     let active = true;
     void getBgModelStatus()
@@ -284,17 +293,34 @@ export function EditorPanel({
         }
       });
 
+    void getLamaModelStatus()
+      .then((status) => {
+        if (active) setLamaStatus(status);
+      })
+      .catch(() => {
+        if (active) {
+          setLamaStatus({ installed: false, modelName: null, modelPath: null, sizeBytes: 0 });
+        }
+      });
+
     if (!isTauriEnvironment()) return;
-    let unlisten: (() => void) | undefined;
+    let unlistenBg: (() => void) | undefined;
+    let unlistenLama: (() => void) | undefined;
     void listen<BgModelDownloadProgress>("ai:model-progress", (event) => {
       if (active) setModelProgress(event.payload);
     }).then((fn) => {
-      unlisten = fn;
+      unlistenBg = fn;
+    });
+    void listen<BgModelDownloadProgress>("ai:lama-progress", (event) => {
+      if (active) setLamaProgress(event.payload);
+    }).then((fn) => {
+      unlistenLama = fn;
     });
 
     return () => {
       active = false;
-      if (unlisten) unlisten();
+      if (unlistenBg) unlistenBg();
+      if (unlistenLama) unlistenLama();
     };
   }, []);
 
@@ -357,6 +383,52 @@ export function EditorPanel({
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       setModelError(msg);
+      onToast(msg);
+    }
+  };
+
+  const handleDownloadLama = async () => {
+    setLamaError(null);
+    setLamaDownloading(true);
+    setLamaProgress({ downloaded: 0, total: 208_044_816, percent: 0 });
+    try {
+      const next = await downloadLamaModel();
+      setLamaStatus(next);
+      onToast("Downloaded LaMa AI Object Eraser (ready offline)");
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setLamaError(msg);
+      onToast(msg);
+    } finally {
+      setLamaDownloading(false);
+      setLamaProgress(null);
+    }
+  };
+
+  const handleImportLama = async () => {
+    setLamaError(null);
+    try {
+      const sourcePath = await pickOnnxModelFile();
+      if (!sourcePath) return;
+      const next = await importLamaModel(sourcePath);
+      setLamaStatus(next);
+      onToast("Imported local LaMa ONNX model (ready offline)");
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setLamaError(msg);
+      onToast(msg);
+    }
+  };
+
+  const handleDeleteLama = async () => {
+    setLamaError(null);
+    try {
+      const next = await deleteLamaModel();
+      setLamaStatus(next);
+      onToast("Removed LaMa AI eraser model");
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setLamaError(msg);
       onToast(msg);
     }
   };
@@ -1145,7 +1217,81 @@ export function EditorPanel({
                   <EraserIcon size={14} />
                   <span>Magic Eraser &amp; Blur</span>
                 </span>
+                {lamaStatus?.installed && (
+                  <span className="studio-model-badge" style={{ fontSize: 10, color: "var(--text-muted)" }}>
+                    <span className="studio-model-dot st-model-status-dot--live" />
+                    <span>LaMa AI</span>
+                  </span>
+                )}
               </div>
+
+              <div className="studio-model-box">
+                {lamaStatus?.installed ? (
+                  <div className="studio-model-row">
+                    <span className="studio-model-badge" title={lamaStatus.modelPath ?? undefined}>
+                      <span className="studio-model-dot studio-model-dot--ready" />
+                      <span>LaMa Neural Eraser · {formatMb(lamaStatus.sizeBytes)}</span>
+                    </span>
+                    <button
+                      type="button"
+                      className="scan-cancel-btn"
+                      onClick={() => void handleDeleteLama()}
+                      disabled={busy || lamaDownloading}
+                    >
+                      Remove
+                    </button>
+                  </div>
+                ) : lamaDownloading ? (
+                  <>
+                    <div className="studio-model-row">
+                      <span className="studio-model-badge">Downloading LaMa AI…</span>
+                      <span className="editor-slider-val">{lamaProgress?.percent ?? 0}%</span>
+                    </div>
+                    <div className="studio-progress-track">
+                      <div
+                        className="studio-progress-fill"
+                        style={{ width: `${lamaProgress?.percent ?? 0}%` }}
+                      />
+                    </div>
+                    {lamaProgress && lamaProgress.total > 0 && (
+                      <span className="studio-note">
+                        {formatMb(lamaProgress.downloaded)} / {formatMb(lamaProgress.total)}
+                      </span>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <p className="studio-note">
+                      Optional neural inpainting (LaMa) removes large objects cleanly offline. Local patch fill stays active otherwise.
+                    </p>
+                    <div className="studio-model-actions">
+                      <button
+                        type="button"
+                        className="outline-btn"
+                        style={{ height: 28, fontSize: 11, flex: 1 }}
+                        disabled={busy}
+                        onClick={() => void handleDownloadLama()}
+                      >
+                        Download LaMa (198 MB)
+                      </button>
+                      <button
+                        type="button"
+                        className="studio-model-link"
+                        disabled={busy}
+                        onClick={() => void handleImportLama()}
+                      >
+                        Import .onnx
+                      </button>
+                    </div>
+                  </>
+                )}
+                {lamaError && (
+                  <div className="studio-model-error" role="alert">
+                    {lamaError}
+                  </div>
+                )}
+              </div>
+
               <div className="st-seg">
                 <button
                   type="button"

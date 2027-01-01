@@ -21,6 +21,7 @@ import {
   getWindowsIntegrationStatus,
   openWindowsDefaultApps,
   registerWindowsIntegration,
+  setWindowMica,
   unregisterWindowsIntegration,
 } from "@/services/tauriClient";
 import { useAppStore } from "@/stores/appStore";
@@ -134,6 +135,26 @@ export function SettingsView() {
   const [formatView, setFormatView] = useState<"all" | "active" | "other">("all");
   const [winStatus, setWinStatus] = useState<WindowsIntegrationStatus | null>(null);
   const [recordingKey, setRecordingKey] = useState<string | null>(null);
+  const [micaEnabled, setMicaEnabled] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem("photos.mica") === "1";
+    } catch {
+      return false;
+    }
+  });
+
+  const handleToggleMica = () => {
+    const next = !micaEnabled;
+    setMicaEnabled(next);
+    try {
+      localStorage.setItem("photos.mica", next ? "1" : "0");
+    } catch {
+      // Ignore storage failure
+    }
+    document.documentElement.setAttribute("data-mica", next ? "on" : "off");
+    void setWindowMica(next);
+    showToast(next ? "Enabled Windows 11 Mica translucency" : "Switched to solid canvas");
+  };
 
   useEffect(() => {
     getWindowsIntegrationStatus()
@@ -298,6 +319,22 @@ export function SettingsView() {
                     />
                     <span className="sp-pill-val">{settings.thumbnailSize}px</span>
                   </div>
+                </div>
+
+                <div className="sp-row">
+                  <div className="sp-row-info">
+                    <span className="sp-row-title">Windows 11 Mica translucency</span>
+                    <span className="sp-row-desc">Let your desktop wallpaper subtly tint the window chrome (Windows 11 22H2+).</span>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={micaEnabled}
+                    className={cn("st-switch", micaEnabled && "st-switch--on")}
+                    onClick={handleToggleMica}
+                  >
+                    <span className="st-switch-thumb" />
+                  </button>
                 </div>
 
                 <div className="sp-row">

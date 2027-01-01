@@ -2672,6 +2672,23 @@
   box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.14);
 }
 
+/* Native Windows 11 Mica translucency mode (optional toggle in Settings -> Appearance) */
+:root[data-mica="on"] .app-shell {
+  background: rgba(238, 237, 232, 0.62);
+}
+
+:root[data-theme="dark"][data-mica="on"] .app-shell {
+  background: rgba(16, 16, 15, 0.6);
+}
+
+:root[data-mica="on"] .workspace {
+  background: rgba(245, 244, 241, 0.84);
+}
+
+:root[data-theme="dark"][data-mica="on"] .workspace {
+  background: rgba(20, 20, 19, 0.84);
+}
+
 /* Respect reduced motion globally */
 :root[data-motion="reduced"] .workspace > *,
 :root[data-motion="reduced"] .viewer-overlay,

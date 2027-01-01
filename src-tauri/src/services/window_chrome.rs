@@ -1,4 +1,5 @@
-//! Native Windows 11 DWM window chrome integration (rounded corners, theme sync, subtle border).
+//! Native Windows 11 DWM window chrome integration (rounded corners, theme sync, subtle border,
+//! and optional real Windows 11 Mica backdrop translucency).
 
 use tauri::WebviewWindow;
 
@@ -49,10 +50,44 @@ pub fn apply_window_chrome(window: &WebviewWindow, dark: bool) {
     }
 }
 
+#[cfg(target_os = "windows")]
+pub fn apply_mica_backdrop(window: &WebviewWindow, enabled: bool) {
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::Graphics::Dwm::{
+        DwmSetWindowAttribute, DWMSBT_MAINWINDOW, DWMSBT_NONE, DWMWA_SYSTEMBACKDROP_TYPE,
+    };
+
+    let Ok(raw) = window.hwnd() else {
+        return;
+    };
+    let hwnd = HWND(raw.0);
+    let backdrop = if enabled {
+        DWMSBT_MAINWINDOW.0 as i32
+    } else {
+        DWMSBT_NONE.0 as i32
+    };
+    unsafe {
+        let _ = DwmSetWindowAttribute(
+            hwnd,
+            DWMWA_SYSTEMBACKDROP_TYPE,
+            &backdrop as *const _ as *const _,
+            std::mem::size_of::<i32>() as u32,
+        );
+    }
+}
+
 #[cfg(not(target_os = "windows"))]
 pub fn apply_window_chrome(_window: &WebviewWindow, _dark: bool) {}
+
+#[cfg(not(target_os = "windows"))]
+pub fn apply_mica_backdrop(_window: &WebviewWindow, _enabled: bool) {}
 
 #[tauri::command]
 pub fn set_window_theme(window: WebviewWindow, dark: bool) {
     apply_window_chrome(&window, dark);
+}
+
+#[tauri::command]
+pub fn set_window_mica(window: WebviewWindow, enabled: bool) {
+    apply_mica_backdrop(&window, enabled);
 }

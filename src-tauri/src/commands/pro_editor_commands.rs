@@ -7,6 +7,10 @@ use crate::image_engine::onnx_bg::{
     delete_model, download_rmbg_model, find_installed_model, get_model_status, import_local_model,
     remove_background_onnx, BgModelStatus,
 };
+use crate::image_engine::onnx_lama::{
+    delete_lama_model, download_lama_model, find_installed_lama, get_lama_status,
+    import_local_lama, inpaint_with_lama_onnx,
+};
 use crate::image_engine::pro_editor::{
     analyze_auto_enhance, decode_for_editing, AutoEnhanceSuggestion,
 };
@@ -108,21 +112,79 @@ pub fn import_bg_model(app: AppHandle, source_path: String) -> Result<BgModelSta
 
 #[tauri::command]
 pub async fn apply_brush_erase(
+    app: AppHandle,
     path: String,
     orientation: Option<u32>,
     strokes: Vec<BrushStroke>,
 ) -> Result<Response, String> {
+    let data_dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| format!("Failed to resolve app data dir: {e}"))?;
+
     let bytes = tauri::async_runtime::spawn_blocking(move || {
         let validated = validate_existing_file(&path)?;
         let img = decode_for_editing(&validated, orientation, Some(2048))
             .map_err(|e| e.to_string())?;
-        let cleaned = inpaint_brush_strokes(&img, &strokes);
+        let cleaned = if let Some(lama_path) = find_installed_lama(&data_dir) {
+            inpaint_with_lama_onnx(&img, &strokes, &lama_path)?
+        } else {
+            inpaint_brush_strokes(&img, &strokes)
+        };
         encode_rgba_png(&cleaned).map_err(|e| e.to_string())
     })
     .await
     .map_err(|e| format!("Brush erase task failed: {e}"))??;
 
     Ok(Response::new(bytes))
+}
+
+#[tauri::command]
+pub fn get_lama_model_status(app: AppHandle) -> Result<BgModelStatus, String> {
+    let data_dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| format!("Failed to resolve app data dir: {e}"))?;
+    Ok(get_lama_status(&data_dir))
+}
+
+#[tauri::command]
+pub async fn download_lama_onnx_model(app: AppHandle) -> Result<BgModelStatus, String> {
+    let data_dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| format!("Failed to resolve app data dir: {e}"))?;
+    let app_clone = app.clone();
+    tauri::async_runtime::spawn_blocking(move || download_lama_model(&app_clone, &data_dir))
+        .await
+        .map_err(|e| format!("LaMa download task failed: {e}"))?
+}
+
+#[tauri::command]
+pub fn delete_lama_onnx_model(app: AppHandle) -> Result<BgModelStatus, String> {
+    let data_dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| format!("Failed to resolve app data dir: {e}"))?;
+    delete_lama_model(&data_dir)?;
+    Ok(get_lama_status(&data_dir))
+}
+
+#[tauri::command]
+pub fn import_lama_onnx_model(app: AppHandle, source_path: String) -> Result<BgModelStatus, String> {
+    let data_dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| format!("Failed to resolve app data dir: {e}"))?;
+    import_local_lama(&data_dir, &PathBuf::from(source_path.trim()))
+}
+
+#[tauri::command]
+pub fn has_lama_onnx_model(app: AppHandle) -> bool {
+    app.path()
+        .app_data_dir()
+        .map(|d| find_installed_lama(&d).is_some())
+        .unwrap_or(false)
 }
 
 #[tauri::command]

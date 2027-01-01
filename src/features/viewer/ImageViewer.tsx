@@ -51,6 +51,7 @@ import {
   detectMotionPhoto,
   extractOcrText,
   getImageHistogram,
+  hasLamaModel,
   hasOptionalOnnxModel,
   inspectImage,
   isTauriEnvironment,
@@ -799,6 +800,7 @@ export function ImageViewer() {
     if (!viewerPath || strokes.length === 0) return;
     setStudioBusy(true);
     try {
+      const usedLama = await hasLamaModel().catch(() => false);
       const url = await applyBrushErase(
         viewerPath,
         inspection?.exif.orientation ?? null,
@@ -806,9 +808,13 @@ export function ImageViewer() {
       );
       history.commit(
         (prev) => ({ ...prev, editedPreviewUrl: url, strokes: [] }),
-        "Magic Eraser"
+        usedLama ? "LaMa AI Eraser" : "Magic Eraser"
       );
-      showToast("Erased painted region offline");
+      showToast(
+        usedLama
+          ? "Erased painted object offline with LaMa AI"
+          : "Erased painted region offline"
+      );
     } catch (err) {
       showToast(String(err));
     } finally {

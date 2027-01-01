@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { setWindowTheme } from "@/services/tauriClient";
+import { setWindowMica, setWindowTheme } from "@/services/tauriClient";
 import { DensityMode, ResolvedTheme, ThemeMode } from "@/types";
 
 function getSystemTheme(): ResolvedTheme {
@@ -40,6 +40,17 @@ export function useTheme(themeMode: ThemeMode, density: DensityMode, reducedMoti
   useEffect(() => {
     document.documentElement.setAttribute("data-motion", reducedMotion ? "reduced" : "normal");
   }, [reducedMotion]);
+
+  useEffect(() => {
+    let enabled = false;
+    try {
+      enabled = localStorage.getItem("photos.mica") === "1";
+    } catch {
+      enabled = false;
+    }
+    document.documentElement.setAttribute("data-mica", enabled ? "on" : "off");
+    void setWindowMica(enabled);
+  }, []);
 
   return resolvedTheme;
 }

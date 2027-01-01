@@ -201,19 +201,20 @@ impl ImageDecoder for WicAndRawDecoder {
     }
 
     fn decode(&self, path: &Path, format: FormatId, _max_dim: Option<u32>) -> Result<DynamicImage, DecodeError> {
-        // Try native Windows WIC codec first (full quality if HEIF/AV1/RAW extension is installed).
-        match crate::image_engine::wic_decoder::decode_with_wic(path) {
-            Ok(img) => Ok(img),
-            Err(wic_err) => {
-                // For Camera RAW files, fall back to pure-Rust embedded JPEG preview extraction
-                // so photos still render crisply even without Microsoft's Raw Image Extension.
-                if Self::is_raw(format) {
-                    crate::image_engine::raw_preview::extract_raw_embedded_jpeg(path)
-                } else {
-                    Err(wic_err)
-                }
+        // For Camera RAW files, try full pure-Rust sensor demosaicing (rawler) first,
+        // then native Windows WIC codec, then embedded JPEG preview extraction as fallback.
+        if Self::is_raw(format) {
+            if let Ok(img) = crate::image_engine::raw_develop::decode_raw_sensor(path) {
+                return Ok(img);
             }
+            if let Ok(img) = crate::image_engine::wic_decoder::decode_with_wic(path) {
+                return Ok(img);
+            }
+            return crate::image_engine::raw_preview::extract_raw_embedded_jpeg(path);
         }
+
+        // For modern formats (HEIC, HEIF, AVIF, CUR), use Windows WIC codec.
+        crate::image_engine::wic_decoder::decode_with_wic(path)
     }
 }
 

@@ -98,9 +98,15 @@ pub fn run() {
             commands::pro_editor_commands::delete_bg_model,
             commands::pro_editor_commands::import_bg_model,
             commands::pro_editor_commands::apply_brush_erase,
+            commands::pro_editor_commands::get_lama_model_status,
+            commands::pro_editor_commands::download_lama_onnx_model,
+            commands::pro_editor_commands::delete_lama_onnx_model,
+            commands::pro_editor_commands::import_lama_onnx_model,
+            commands::pro_editor_commands::has_lama_onnx_model,
             commands::pro_editor_commands::apply_brush_blur,
             commands::pro_editor_commands::has_optional_onnx_model,
             services::window_chrome::set_window_theme,
+            services::window_chrome::set_window_mica,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Photos application");

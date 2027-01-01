@@ -7,7 +7,9 @@ pub mod formats;
 pub mod inpaint;
 pub mod jxl_decoder;
 pub mod onnx_bg;
+pub mod onnx_lama;
 pub mod pro_editor;
+pub mod raw_develop;
 pub mod raw_preview;
 pub mod wic_decoder;
 

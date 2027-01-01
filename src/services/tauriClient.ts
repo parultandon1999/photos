@@ -529,3 +529,36 @@ export async function readMotionPhotoBlobUrl(path: string): Promise<string> {
 export async function openPopoutWindow(path: string): Promise<void> {
   return invoke<void>("open_popout_window", { path });
 }
+
+export async function getLamaModelStatus(): Promise<BgModelStatus> {
+  if (!isTauriEnvironment()) {
+    return { installed: false, modelName: null, modelPath: null, sizeBytes: 0 };
+  }
+  return invoke<BgModelStatus>("get_lama_model_status");
+}
+
+export async function downloadLamaModel(): Promise<BgModelStatus> {
+  return invoke<BgModelStatus>("download_lama_onnx_model");
+}
+
+export async function deleteLamaModel(): Promise<BgModelStatus> {
+  return invoke<BgModelStatus>("delete_lama_onnx_model");
+}
+
+export async function importLamaModel(sourcePath: string): Promise<BgModelStatus> {
+  return invoke<BgModelStatus>("import_lama_onnx_model", { sourcePath });
+}
+
+export async function hasLamaModel(): Promise<boolean> {
+  if (!isTauriEnvironment()) return false;
+  return invoke<boolean>("has_lama_onnx_model");
+}
+
+export async function setWindowMica(enabled: boolean): Promise<void> {
+  if (!isTauriEnvironment()) return;
+  try {
+    await invoke("set_window_mica", { enabled });
+  } catch {
+    // Non-fatal on Windows 10
+  }
+}
