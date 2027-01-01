@@ -89,7 +89,7 @@ export function Toolbar() {
           onChange={(event) => setSearchQuery(event.target.value)}
           aria-label="Search photos"
         />
-        {searchQuery ? (
+        {searchQuery && (
           <button
             type="button"
             className="search-clear-btn"
@@ -98,10 +98,6 @@ export function Toolbar() {
           >
             <CloseIcon size={12} />
           </button>
-        ) : (
-          <span className="search-pill-hint" aria-hidden="true">
-            /
-          </span>
         )}
       </div>
 

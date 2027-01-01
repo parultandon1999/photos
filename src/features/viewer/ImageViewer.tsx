@@ -81,6 +81,8 @@ function fileNameFromPath(path: string): string {
 
 function matchesShortcut(event: KeyboardEvent, binding: string | undefined): boolean {
   if (!binding) return false;
+  // Never hijack browser/system shortcuts like Ctrl+R, Ctrl+F, Ctrl+I, Alt+...
+  if (event.ctrlKey || event.metaKey || event.altKey) return false;
   if (binding === " ") return event.key === " ";
   if (binding.startsWith("Arrow")) return event.key === binding;
   return event.key.toLowerCase() === binding.toLowerCase();
@@ -1167,7 +1169,7 @@ export function ImageViewer() {
 
           {!loading && !error && imageUrl && !inspection?.isVideo && (
             <>
-              {peekingOriginal && <div className="peek-badge">Showing Original (\)</div>}
+              {peekingOriginal && <div className="peek-badge">Showing Original</div>}
               <img
                 key={viewerPath}
                 ref={imgRef}

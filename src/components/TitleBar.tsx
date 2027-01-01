@@ -33,7 +33,6 @@ export function TitleBar({ onOpenCommand }: TitleBarProps) {
         >
           <SearchIcon size={12} />
           <span>Search or run commands…</span>
-          <kbd className="titlebar-command-kbd">Ctrl K</kbd>
         </button>
       ) : (
         <div />
