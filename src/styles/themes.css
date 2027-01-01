@@ -1,86 +1,86 @@
-/* Themes — Light (warm off-white & charcoal) and Dark (deep charcoal & soft neutral) */
+/* Themes — Crisp Cool-White Light Mode (Windows 11 Fluent) and Deep Neutral Dark Mode */
 
 :root,
 :root[data-theme="light"] {
   color-scheme: light;
 
-  /* Surfaces */
-  --bg-canvas: #f5f4f1;
-  --bg-rail: #eeede8;
-  --bg-surface: #faf9f6;
+  /* Crisp pure-white surfaces (no warm/beige cast) */
+  --bg-canvas: #ffffff;
+  --bg-rail: #f3f5f8;
+  --bg-surface: #f8fafc;
   --bg-elevated: #ffffff;
-  --bg-input: #eae9e4;
-  --bg-input-hover: #e3e2dc;
-  --bg-hover: rgba(22, 22, 20, 0.055);
-  --bg-active: #dfdfda;
-  --bg-press: rgba(22, 22, 20, 0.1);
+  --bg-input: #f0f2f5;
+  --bg-input-hover: #e6e9ef;
+  --bg-hover: rgba(15, 23, 42, 0.048);
+  --bg-active: #e8ecf2;
+  --bg-press: rgba(15, 23, 42, 0.09);
 
-  /* Ink */
-  --text-primary: #171715;
-  --text-secondary: #5a5954;
-  --text-muted: #84837d;
-  --text-subtle: #a3a29c;
+  /* Crisp cool slate ink */
+  --text-primary: #111318;
+  --text-secondary: #4a515d;
+  --text-muted: #6f7785;
+  --text-subtle: #9aa2b0;
 
-  /* Accent (monochromatic charcoal) */
-  --accent-bg: #171715;
-  --accent-bg-hover: #2c2c28;
-  --accent-fg: #f5f4f1;
+  /* Accent (crisp slate ink) */
+  --accent-bg: #0f172a;
+  --accent-bg-hover: #1e293b;
+  --accent-fg: #ffffff;
 
-  /* Lines */
-  --border-subtle: #e5e4de;
-  --border-default: #d8d6cf;
-  --border-strong: #c2c0b8;
+  /* Cool hairline borders */
+  --border-subtle: #e6e9ee;
+  --border-default: #d5dae2;
+  --border-strong: #bbc3cf;
 
   /* Window controls */
-  --win-ctrl-fg: #3b3a36;
-  --win-ctrl-hover: rgba(22, 22, 20, 0.07);
+  --win-ctrl-fg: #343b46;
+  --win-ctrl-hover: rgba(15, 23, 42, 0.065);
   --win-close-hover: #c42b1c;
   --win-close-fg: #ffffff;
 
   /* Focus & Feedback */
-  --focus-ring: rgba(23, 23, 21, 0.28);
-  --shadow-subtle: 0 1px 2px rgba(23, 23, 21, 0.05), 0 4px 12px rgba(23, 23, 21, 0.04);
-  --shadow-popover: 0 6px 24px rgba(23, 23, 21, 0.1), 0 1px 3px rgba(23, 23, 21, 0.06);
+  --focus-ring: rgba(37, 99, 235, 0.35);
+  --shadow-subtle: 0 1px 2px rgba(15, 23, 42, 0.05), 0 4px 12px rgba(15, 23, 42, 0.04);
+  --shadow-popover: 0 8px 28px rgba(15, 23, 42, 0.11), 0 1px 3px rgba(15, 23, 42, 0.06);
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
 
   /* Surfaces */
-  --bg-canvas: #141413;
-  --bg-rail: #10100f;
-  --bg-surface: #1b1b19;
-  --bg-elevated: #222220;
-  --bg-input: #20201e;
-  --bg-input-hover: #282825;
-  --bg-hover: rgba(236, 235, 230, 0.065);
-  --bg-active: #2a2a27;
-  --bg-press: rgba(236, 235, 230, 0.12);
+  --bg-canvas: #111214;
+  --bg-rail: #0c0d0f;
+  --bg-surface: #17191c;
+  --bg-elevated: #1e2024;
+  --bg-input: #1c1e22;
+  --bg-input-hover: #25282d;
+  --bg-hover: rgba(241, 245, 249, 0.065);
+  --bg-active: #272a30;
+  --bg-press: rgba(241, 245, 249, 0.12);
 
   /* Ink */
-  --text-primary: #ecebe6;
-  --text-secondary: #a8a7a0;
-  --text-muted: #7c7b75;
-  --text-subtle: #5c5b56;
+  --text-primary: #f1f5f9;
+  --text-secondary: #a3abb8;
+  --text-muted: #767f8e;
+  --text-subtle: #525965;
 
-  /* Accent (inverted soft neutral) */
-  --accent-bg: #ecebe6;
-  --accent-bg-hover: #d8d7d0;
-  --accent-fg: #141413;
+  /* Accent */
+  --accent-bg: #f1f5f9;
+  --accent-bg-hover: #dce3ec;
+  --accent-fg: #0f172a;
 
   /* Lines */
-  --border-subtle: #252522;
-  --border-default: #30302c;
-  --border-strong: #43433d;
+  --border-subtle: #23262b;
+  --border-default: #2e3239;
+  --border-strong: #414650;
 
   /* Window controls */
-  --win-ctrl-fg: #c9c8c2;
-  --win-ctrl-hover: rgba(236, 235, 230, 0.09);
+  --win-ctrl-fg: #cbd5e1;
+  --win-ctrl-hover: rgba(241, 245, 249, 0.09);
   --win-close-hover: #c42b1c;
   --win-close-fg: #ffffff;
 
   /* Focus & Feedback */
-  --focus-ring: rgba(236, 235, 230, 0.32);
-  --shadow-subtle: 0 1px 2px rgba(0, 0, 0, 0.25), 0 4px 12px rgba(0, 0, 0, 0.2);
-  --shadow-popover: 0 10px 28px rgba(0, 0, 0, 0.45), 0 1px 4px rgba(0, 0, 0, 0.3);
+  --focus-ring: rgba(96, 165, 250, 0.38);
+  --shadow-subtle: 0 1px 2px rgba(0, 0, 0, 0.28), 0 4px 12px rgba(0, 0, 0, 0.22);
+  --shadow-popover: 0 10px 30px rgba(0, 0, 0, 0.48), 0 1px 4px rgba(0, 0, 0, 0.32);
 }

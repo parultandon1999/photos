@@ -35,11 +35,11 @@ pub fn apply_window_chrome(window: &WebviewWindow, dark: bool) {
             std::mem::size_of::<i32>() as u32,
         );
 
-        // Subtle warm hairline border matching app tokens (COLORREF is 0x00BBGGRR)
+        // Subtle neutral hairline border matching app tokens (COLORREF is 0x00BBGGRR)
         let border_color: u32 = if dark {
-            0x002C_30_30 // #30302C
+            0x0039_32_2E // #2E3239
         } else {
-            0x00CF_D6_D8 // #D8D6CF
+            0x00E2_DA_D5 // #D5DAE2
         };
         let _ = DwmSetWindowAttribute(
             hwnd,

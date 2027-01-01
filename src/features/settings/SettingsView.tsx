@@ -47,7 +47,7 @@ const NAV_TABS: Array<{ id: SettingsTab; label: string; desc: string; icon: Reac
 ];
 
 const THEME_OPTIONS: Array<{ value: ThemeMode; label: string; sub: string; icon: ReactNode }> = [
-  { value: "light", label: "Light", sub: "Warm off-white", icon: <SunIcon size={14} /> },
+  { value: "light", label: "Light", sub: "Pure crisp white", icon: <SunIcon size={14} /> },
   { value: "dark", label: "Dark", sub: "Deep charcoal", icon: <MoonIcon size={14} /> },
   { value: "system", label: "System", sub: "Match Windows", icon: <MonitorIcon size={14} /> },
 ];

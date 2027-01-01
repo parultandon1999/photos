@@ -7,15 +7,15 @@
 :root {
   --ease-fluent: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-spring: cubic-bezier(0.34, 1.36, 0.64, 1);
-  --glass-bg: rgba(250, 249, 246, 0.78);
-  --glass-bg-strong: rgba(255, 255, 255, 0.86);
-  --glass-border: rgba(23, 23, 21, 0.08);
-  --glass-specular: rgba(255, 255, 255, 0.72);
-  --studio-accent: #171715;
-  --studio-accent-soft: rgba(23, 23, 21, 0.07);
+  --glass-bg: rgba(255, 255, 255, 0.86);
+  --glass-bg-strong: rgba(255, 255, 255, 0.94);
+  --glass-border: rgba(15, 23, 42, 0.085);
+  --glass-specular: rgba(255, 255, 255, 0.95);
+  --studio-accent: #0f172a;
+  --studio-accent-soft: rgba(15, 23, 42, 0.065);
   --studio-ok: #10b981;
   --studio-ok-soft: rgba(16, 185, 129, 0.12);
-  --studio-surface-card: rgba(255, 255, 255, 0.74);
+  --studio-surface-card: rgba(255, 255, 255, 0.9);
   --shadow-fluent-sm: 0 1px 2px rgba(20, 20, 18, 0.04), 0 4px 12px rgba(20, 20, 18, 0.04);
   --shadow-fluent-md: 0 2px 6px rgba(20, 20, 18, 0.05), 0 12px 32px rgba(20, 20, 18, 0.08);
   --shadow-fluent-lg: 0 4px 12px rgba(20, 20, 18, 0.06), 0 22px 54px rgba(20, 20, 18, 0.14);
@@ -1745,33 +1745,33 @@
 }
 
 .sp-theme-preview--light {
-  background: #f5f4f1;
+  background: #ffffff;
 }
 
 .sp-theme-preview--light .sp-tp-rail {
-  background: #e5e4de;
+  background: #eef1f5;
 }
 
 .sp-theme-preview--light .sp-tp-tile {
-  background: #ffffff;
-  border: 1px solid #d8d6cf;
+  background: #f8fafc;
+  border: 1px solid #d5dae2;
 }
 
 .sp-theme-preview--dark {
-  background: #141413;
+  background: #111214;
 }
 
 .sp-theme-preview--dark .sp-tp-rail {
-  background: #242421;
+  background: #1c1e22;
 }
 
 .sp-theme-preview--dark .sp-tp-tile {
-  background: #2b2b27;
-  border: 1px solid #3c3c37;
+  background: #24272d;
+  border: 1px solid #333842;
 }
 
 .sp-theme-preview--system {
-  background: linear-gradient(115deg, #f5f4f1 50%, #141413 50%);
+  background: linear-gradient(115deg, #ffffff 50%, #111214 50%);
 }
 
 .sp-theme-preview--system .sp-tp-rail {
@@ -2674,19 +2674,261 @@
 
 /* Native Windows 11 Mica translucency mode (optional toggle in Settings -> Appearance) */
 :root[data-mica="on"] .app-shell {
-  background: rgba(238, 237, 232, 0.62);
+  background: rgba(243, 245, 248, 0.65);
 }
 
 :root[data-theme="dark"][data-mica="on"] .app-shell {
-  background: rgba(16, 16, 15, 0.6);
+  background: rgba(12, 13, 15, 0.62);
 }
 
 :root[data-mica="on"] .workspace {
-  background: rgba(245, 244, 241, 0.84);
+  background: rgba(255, 255, 255, 0.86);
 }
 
 :root[data-theme="dark"][data-mica="on"] .workspace {
-  background: rgba(20, 20, 19, 0.84);
+  background: rgba(17, 18, 20, 0.86);
+}
+
+/* =========================================================================
+   RE-INNOVATED 3-ZONE WINDOWS 11 IMAGE VIEWER LAYOUT
+   ========================================================================= */
+
+.vw-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  height: 58px;
+  padding: 0 14px;
+  background: var(--glass-bg-strong);
+  border-bottom: 1px solid var(--glass-border);
+  backdrop-filter: blur(26px) saturate(145%);
+  -webkit-backdrop-filter: blur(26px) saturate(145%);
+  flex-shrink: 0;
+  z-index: 20;
+  transition: opacity 220ms var(--ease-fluent);
+}
+
+.viewer-overlay--idle .vw-header {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.vw-header-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.vw-back-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+  flex-shrink: 0;
+  transition:
+    background-color 140ms var(--ease-fluent),
+    border-color 140ms var(--ease-fluent),
+    transform 130ms var(--ease-spring);
+}
+
+.vw-back-btn:hover {
+  background: var(--bg-elevated);
+  border-color: var(--border-strong);
+}
+
+.vw-back-btn:active {
+  transform: scale(0.94);
+}
+
+.vw-file-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 1px;
+}
+
+.vw-filename {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vw-submeta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 10.5px;
+  font-family: var(--font-mono);
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vw-warn-chip {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.14);
+  color: #b45309;
+  font-weight: 600;
+}
+
+.vw-command-island {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  border-radius: 999px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--shadow-fluent-sm), inset 0 1px 0 var(--glass-specular);
+}
+
+.vw-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 13px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  transition:
+    background-color 150ms var(--ease-fluent),
+    color 150ms var(--ease-fluent),
+    transform 130ms var(--ease-spring);
+}
+
+.vw-pill-btn:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.vw-pill-btn:active {
+  transform: scale(0.95);
+}
+
+.vw-pill-btn--active {
+  background: var(--accent-bg);
+  color: var(--accent-fg);
+}
+
+.vw-pill-btn--active:hover {
+  background: var(--accent-bg-hover);
+  color: var(--accent-fg);
+}
+
+.vw-icon-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  color: var(--text-secondary);
+  transition:
+    background-color 140ms var(--ease-fluent),
+    color 140ms var(--ease-fluent),
+    transform 130ms var(--ease-spring);
+}
+
+.vw-icon-pill:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.vw-icon-pill:active {
+  transform: scale(0.92);
+}
+
+.vw-icon-pill--active {
+  background: var(--bg-active);
+  color: var(--text-primary);
+}
+
+.vw-divider {
+  width: 1px;
+  height: 18px;
+  background: var(--border-subtle);
+  margin: 0 3px;
+}
+
+.vw-header-right {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+}
+
+.vw-counter-pill {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+}
+
+.vw-more-menu {
+  right: 0;
+  top: calc(100% + 8px);
+  min-width: 220px;
+}
+
+.vw-menu-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+}
+
+/* Pure white/cool canvas in light mode & crisp cinema black in dark mode */
+.viewer-stage {
+  background: var(--bg-rail);
+}
+
+:root[data-theme="dark"] .viewer-stage {
+  background: #090a0c;
+}
+
+.filmstrip-bar {
+  margin: 0 12px 10px;
+  border-radius: 14px;
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--shadow-fluent-sm);
+  background: var(--glass-bg-strong);
+}
+
+@media (max-width: 860px) {
+  .vw-header {
+    grid-template-columns: auto 1fr auto;
+    height: 54px;
+    padding: 0 10px;
+  }
+
+  .vw-submeta,
+  .vw-counter-pill,
+  .vw-pill-btn span {
+    display: none;
+  }
+
+  .vw-pill-btn {
+    padding: 0 9px;
+  }
 }
 
 /* Respect reduced motion globally */

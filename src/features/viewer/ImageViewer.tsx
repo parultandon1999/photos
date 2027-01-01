@@ -21,6 +21,7 @@ import {
   HeartFilledIcon,
   HeartIcon,
   InfoIcon,
+  MoreDotsIcon,
   PauseIcon,
   PlayIcon,
   PopoutIcon,
@@ -79,6 +80,7 @@ import {
   OcrResult,
 } from "@/types";
 import { cn } from "@/utils/cn";
+import { formatBytes } from "@/utils/formatters";
 
 type FitMode = "fit" | "width" | "height" | "actual" | "free";
 
@@ -126,6 +128,18 @@ export function ImageViewer() {
   const [motionVideoUrl, setMotionVideoUrl] = useState<string | null>(null);
   const [playingMotion, setPlayingMotion] = useState(false);
   const [externalMenuOpen, setExternalMenuOpen] = useState(false);
+  const actionsMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!externalMenuOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (actionsMenuRef.current && !actionsMenuRef.current.contains(e.target as Node)) {
+        setExternalMenuOpen(false);
+      }
+    };
+    window.addEventListener("mousedown", onDown);
+    return () => window.removeEventListener("mousedown", onDown);
+  }, [externalMenuOpen]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [naturalSize, setNaturalSize] = useState<{ w: number; h: number } | null>(null);
@@ -1005,56 +1019,39 @@ export function ImageViewer() {
       role="dialog"
       aria-label={`Image viewer: ${displayName}`}
     >
-      <div className="viewer-topbar">
-        <div className="viewer-topbar-left">
-          <Tooltip label="Back to library" shortcut="Esc">
-            <button type="button" className="icon-btn" onClick={() => void handleClose()} aria-label="Close viewer">
-              <ArrowLeftIcon size={17} />
+      {/* Re-innovated 3-Zone Windows 11 Command Header */}
+      <header className="vw-header">
+        {/* Zone 1: Back + Filename + crisp metadata subline */}
+        <div className="vw-header-left">
+          <Tooltip label="Back to library">
+            <button
+              type="button"
+              className="vw-back-btn"
+              onClick={() => void handleClose()}
+              aria-label="Close viewer"
+            >
+              <ArrowLeftIcon size={16} />
             </button>
           </Tooltip>
-          <span className="viewer-filename" title={viewerPath}>
-            {displayName}
-          </span>
-          {inspection && <span className="viewer-badge">{inspection.format.descriptor.label}</span>}
-          {inspection?.format.extensionMismatch && (
-            <span className="viewer-badge viewer-badge--warn" title="File content differs from extension">
-              <WarningIcon size={13} />
-              <span>Mismatch</span>
+          <div className="vw-file-meta">
+            <span className="vw-filename" title={viewerPath}>
+              {displayName}
             </span>
-          )}
-        </div>
-
-        <div className="viewer-topbar-right">
-          {viewerSiblings.length > 0 && currentIndex >= 0 && (
-            <span className="viewer-counter">
-              {currentIndex + 1} / {viewerSiblings.length}
-            </span>
-          )}
-          {viewerSiblings.length > 1 && (
-            <>
-              <Tooltip label={showFilmstrip ? "Hide filmstrip" : "Show filmstrip"}>
-                <button
-                  type="button"
-                  className={cn("icon-btn", showFilmstrip && "icon-btn--active")}
-                  onClick={() => setShowFilmstrip((prev) => !prev)}
-                  aria-label="Toggle filmstrip"
-                  aria-pressed={showFilmstrip}
-                >
-                  <FilmstripIcon size={16} />
-                </button>
-              </Tooltip>
-              <Tooltip label={slideshowActive ? "Pause slideshow (Space)" : "Slideshow (Space)"}>
-                <button
-                  type="button"
-                  className={cn("icon-btn", slideshowActive && "icon-btn--active")}
-                  onClick={() => setSlideshowActive((prev) => !prev)}
-                  aria-label="Toggle slideshow"
-                >
-                  {slideshowActive ? <PauseIcon size={15} /> : <PlayIcon size={15} />}
-                </button>
-              </Tooltip>
-            </>
-          )}
+            <div className="vw-submeta">
+              {inspection && <span>{inspection.format.descriptor.label}</span>}
+              {naturalSize && (
+                <span>
+                  {naturalSize.w} × {naturalSize.h}
+                </span>
+              )}
+              {inspection && <span>{formatBytes(inspection.file.sizeBytes)}</span>}
+              {inspection?.format.extensionMismatch && (
+                <span className="vw-warn-chip" title="File content differs from extension">
+                  Mismatch
+                </span>
+              )}
+            </div>
+          </div>
           {motionInfo && !inspection?.isVideo && (
             <button
               type="button"
@@ -1067,72 +1064,66 @@ export function ImageViewer() {
               <span>{playingMotion ? "STOP" : "LIVE"}</span>
             </button>
           )}
+        </div>
+
+        {/* Zone 2: Centered Primary Command Island */}
+        <div className="vw-command-island" role="toolbar" aria-label="Photo actions">
+          {!inspection?.isVideo && (
+            <button
+              type="button"
+              className={cn("vw-pill-btn", showEditor && "vw-pill-btn--active")}
+              onClick={() => {
+                setShowInfo(false);
+                setShowEditor((prev) => !prev);
+              }}
+              aria-pressed={showEditor}
+            >
+              <SlidersIcon size={15} />
+              <span>Edit</span>
+            </button>
+          )}
+          <button
+            type="button"
+            className={cn("vw-pill-btn", showInfo && "vw-pill-btn--active")}
+            onClick={() => {
+              setShowEditor(false);
+              setShowInfo((prev) => !prev);
+            }}
+            aria-pressed={showInfo}
+          >
+            <InfoIcon size={15} />
+            <span>Info</span>
+          </button>
           {inspection?.isVideo && (
-            <Tooltip label="Save current frame as PNG">
+            <button
+              type="button"
+              className="vw-pill-btn"
+              onClick={() => void handleSaveVideoFrame()}
+              aria-label="Save current video frame"
+            >
+              <CameraFrameIcon size={15} />
+              <span>Save Frame</span>
+            </button>
+          )}
+          {libraryItem && (
+            <Tooltip label={libraryItem.isFavorite ? "Remove favorite" : "Favorite"}>
               <button
                 type="button"
-                className="icon-btn"
-                onClick={() => void handleSaveVideoFrame()}
-                aria-label="Save current video frame"
+                className="vw-icon-pill"
+                style={libraryItem.isFavorite ? { color: "#e11d48" } : undefined}
+                onClick={() => void toggleFavorite(libraryItem)}
+                aria-label="Toggle favorite"
+                aria-pressed={libraryItem.isFavorite}
               >
-                <CameraFrameIcon size={16} />
+                {libraryItem.isFavorite ? <HeartFilledIcon size={16} /> : <HeartIcon size={16} />}
               </button>
             </Tooltip>
           )}
-          <div className="popover-anchor">
-            <Tooltip label="Open in external editor">
-              <button
-                type="button"
-                className={cn("icon-btn", externalMenuOpen && "icon-btn--active")}
-                onClick={() => setExternalMenuOpen((p) => !p)}
-                aria-label="Open in external editor"
-              >
-                <ExternalEditIcon size={15} />
-              </button>
-            </Tooltip>
-            {externalMenuOpen && (
-              <div className="popover" style={{ minWidth: 184, right: 0 }}>
-                <button
-                  type="button"
-                  className="popover-item"
-                  onClick={() => {
-                    setExternalMenuOpen(false);
-                    openInExternalEditor(viewerPath, "paint").catch((err) => showToast(String(err)));
-                  }}
-                >
-                  Open in Paint
-                </button>
-                <button
-                  type="button"
-                  className="popover-item"
-                  onClick={() => {
-                    setExternalMenuOpen(false);
-                    openInExternalEditor(viewerPath, "choose").catch((err) => showToast(String(err)));
-                  }}
-                >
-                  Choose another app…
-                </button>
-              </div>
-            )}
-          </div>
-          <Tooltip label="Pop out into new window">
-            <button
-              type="button"
-              className="icon-btn"
-              onClick={() => {
-                openPopoutWindow(viewerPath)
-                  .then(() => showToast("Opened photo in a new window"))
-                  .catch((err) => showToast(String(err)));
-              }}
-              aria-label="Pop out into new window"
-            >
-              <PopoutIcon size={15} />
-            </button>
-          </Tooltip>
+          <span className="vw-divider" aria-hidden="true" />
           <Tooltip label="Copy image">
             <button
               type="button"
-              className="icon-btn"
+              className="vw-icon-pill"
               onClick={() => {
                 copyImageToClipboard(viewerPath)
                   .then(() => showToast("Copied image to clipboard"))
@@ -1143,118 +1134,172 @@ export function ImageViewer() {
               <CopyIcon size={15} />
             </button>
           </Tooltip>
-          <Tooltip label="Set as desktop wallpaper">
+          <Tooltip label="Pop out window">
             <button
               type="button"
-              className="icon-btn"
+              className="vw-icon-pill"
               onClick={() => {
-                setAsWallpaper(viewerPath)
-                  .then(() => showToast("Updated desktop wallpaper"))
+                openPopoutWindow(viewerPath)
+                  .then(() => showToast("Opened photo in a new window"))
                   .catch((err) => showToast(String(err)));
               }}
-              aria-label="Set as wallpaper"
+              aria-label="Pop out into new window"
             >
-              <WallpaperIcon size={15} />
+              <PopoutIcon size={15} />
             </button>
           </Tooltip>
-          <Tooltip label="Print">
-            <button
-              type="button"
-              className="icon-btn"
-              onClick={() => {
-                printImage(viewerPath).catch((err) => showToast(String(err)));
-              }}
-              aria-label="Print image"
-            >
-              <PrintIcon size={15} />
-            </button>
-          </Tooltip>
-          <Tooltip label="Compare side by side">
-            <button
-              type="button"
-              className="icon-btn"
-              onClick={() => setCompareOpen(true)}
-              aria-label="Compare images"
-            >
-              <CompareIcon size={16} />
-            </button>
-          </Tooltip>
-          {!inspection?.isVideo && (
-            <Tooltip label="Extract text (Offline OCR)">
+
+          {/* Clean grouped "More" menu keeps every single power feature 1 click away */}
+          <div className="popover-anchor" ref={actionsMenuRef}>
+            <Tooltip label="More actions">
               <button
                 type="button"
-                className="icon-btn"
-                onClick={handleRunOcr}
-                aria-label="Extract text from image"
+                className={cn("vw-icon-pill", externalMenuOpen && "vw-icon-pill--active")}
+                onClick={() => setExternalMenuOpen((p) => !p)}
+                aria-label="More actions"
+                aria-expanded={externalMenuOpen}
               >
-                <TextScanIcon size={16} />
+                <MoreDotsIcon size={16} />
+              </button>
+            </Tooltip>
+            {externalMenuOpen && (
+              <div className="popover vw-more-menu" role="menu" aria-label="More photo actions">
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="popover-item"
+                  onClick={() => {
+                    setExternalMenuOpen(false);
+                    setCompareOpen(true);
+                  }}
+                >
+                  <span className="vw-menu-row"><CompareIcon size={14} /> Compare side by side</span>
+                </button>
+                {viewerSiblings.length > 1 && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="popover-item"
+                    onClick={() => {
+                      setExternalMenuOpen(false);
+                      setSlideshowActive((prev) => !prev);
+                    }}
+                  >
+                    <span className="vw-menu-row">
+                      {slideshowActive ? <PauseIcon size={14} /> : <PlayIcon size={14} />}
+                      {slideshowActive ? "Pause slideshow" : "Start slideshow"}
+                    </span>
+                  </button>
+                )}
+                {!inspection?.isVideo && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="popover-item"
+                    onClick={() => {
+                      setExternalMenuOpen(false);
+                      handleRunOcr();
+                    }}
+                  >
+                    <span className="vw-menu-row"><TextScanIcon size={14} /> Extract text (OCR)</span>
+                  </button>
+                )}
+                <div className="popover-divider" />
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="popover-item"
+                  onClick={() => {
+                    setExternalMenuOpen(false);
+                    setAsWallpaper(viewerPath)
+                      .then(() => showToast("Updated desktop wallpaper"))
+                      .catch((err) => showToast(String(err)));
+                  }}
+                >
+                  <span className="vw-menu-row"><WallpaperIcon size={14} /> Set as wallpaper</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="popover-item"
+                  onClick={() => {
+                    setExternalMenuOpen(false);
+                    printImage(viewerPath).catch((err) => showToast(String(err)));
+                  }}
+                >
+                  <span className="vw-menu-row"><PrintIcon size={14} /> Print</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="popover-item"
+                  onClick={() => {
+                    setExternalMenuOpen(false);
+                    void revealItemInExplorer(viewerPath);
+                  }}
+                >
+                  <span className="vw-menu-row"><FolderOpenIcon size={14} /> Reveal in Explorer</span>
+                </button>
+                <div className="popover-divider" />
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="popover-item"
+                  onClick={() => {
+                    setExternalMenuOpen(false);
+                    openInExternalEditor(viewerPath, "paint").catch((err) => showToast(String(err)));
+                  }}
+                >
+                  <span className="vw-menu-row"><ExternalEditIcon size={14} /> Open in Paint</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="popover-item"
+                  onClick={() => {
+                    setExternalMenuOpen(false);
+                    openInExternalEditor(viewerPath, "choose").catch((err) => showToast(String(err)));
+                  }}
+                >
+                  <span className="vw-menu-row"><ExternalEditIcon size={14} /> Open with another app…</span>
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Zone 3: Counter + Filmstrip + Fullscreen */}
+        <div className="vw-header-right">
+          {viewerSiblings.length > 0 && currentIndex >= 0 && (
+            <span className="vw-counter-pill">
+              {currentIndex + 1} / {viewerSiblings.length}
+            </span>
+          )}
+          {viewerSiblings.length > 1 && (
+            <Tooltip label={showFilmstrip ? "Hide filmstrip" : "Show filmstrip"}>
+              <button
+                type="button"
+                className={cn("vw-icon-pill", showFilmstrip && "vw-icon-pill--active")}
+                onClick={() => setShowFilmstrip((prev) => !prev)}
+                aria-label="Toggle filmstrip"
+                aria-pressed={showFilmstrip}
+              >
+                <FilmstripIcon size={16} />
               </button>
             </Tooltip>
           )}
-          <Tooltip label="Studio editor" shortcut="E">
+          <Tooltip label={isFullscreen ? "Exit fullscreen" : "Fullscreen"}>
             <button
               type="button"
-              className={cn("icon-btn", showEditor && "icon-btn--active")}
-              onClick={() => {
-                setShowInfo(false);
-                setShowEditor((prev) => !prev);
-              }}
-              aria-label="Toggle editor"
-              aria-pressed={showEditor}
-            >
-              <SlidersIcon size={16} />
-            </button>
-          </Tooltip>
-          {libraryItem && (
-            <Tooltip label={libraryItem.isFavorite ? "Remove favorite" : "Favorite"} shortcut="L">
-              <button
-                type="button"
-                className="icon-btn"
-                style={libraryItem.isFavorite ? { color: "#e25555" } : undefined}
-                onClick={() => void toggleFavorite(libraryItem)}
-                aria-label="Toggle favorite"
-                aria-pressed={libraryItem.isFavorite}
-              >
-                {libraryItem.isFavorite ? <HeartFilledIcon size={17} /> : <HeartIcon size={17} />}
-              </button>
-            </Tooltip>
-          )}
-          <Tooltip label="Reveal in Explorer">
-            <button
-              type="button"
-              className="icon-btn"
-              onClick={() => void revealItemInExplorer(viewerPath)}
-              aria-label="Reveal in Explorer"
-            >
-              <FolderOpenIcon size={16} />
-            </button>
-          </Tooltip>
-          <Tooltip label="Info & OCR" shortcut="I">
-            <button
-              type="button"
-              className={cn("icon-btn", showInfo && "icon-btn--active")}
-              onClick={() => {
-                setShowEditor(false);
-                setShowInfo((prev) => !prev);
-              }}
-              aria-label="Toggle metadata panel"
-              aria-pressed={showInfo}
-            >
-              <InfoIcon size={17} />
-            </button>
-          </Tooltip>
-          <Tooltip label={isFullscreen ? "Exit fullscreen" : "Fullscreen"} shortcut="F">
-            <button
-              type="button"
-              className="icon-btn"
+              className="vw-icon-pill"
               onClick={() => void toggleFullscreen()}
               aria-label="Toggle fullscreen"
             >
-              {isFullscreen ? <ExitFullscreenIcon size={17} /> : <FullscreenIcon size={17} />}
+              {isFullscreen ? <ExitFullscreenIcon size={16} /> : <FullscreenIcon size={16} />}
             </button>
           </Tooltip>
         </div>
-      </div>
+      </header>
 
       <div className="viewer-body">
         <div

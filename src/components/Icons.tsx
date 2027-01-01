@@ -21,17 +21,29 @@ const baseProps = (size: number, className?: string) => ({
   "aria-hidden": true,
 });
 
-/** Bespoke architectural viewfinder brand mark for Photos */
+/** Modern Windows 11 Fluent brand mark for Photos */
 export function BrandMarkIcon({ size = 20, className }: IconProps) {
   return (
-    <svg {...baseProps(size, className)} strokeWidth={1.65}>
-      <rect x="4" y="4" width="16" height="16" rx="4.5" fill="currentColor" fillOpacity="0.06" stroke="none" />
-      <path d="M4.2 9.4V7a2.8 2.8 0 0 1 2.8-2.8h2.4" />
-      <path d="M14.6 4.2H17A2.8 2.8 0 0 1 19.8 7v2.4" />
-      <path d="M19.8 14.6V17a2.8 2.8 0 0 1-2.8 2.8h-2.4" />
-      <path d="M9.4 19.8H7A2.8 2.8 0 0 1 4.2 17v-2.4" />
-      <circle cx="12" cy="12" r="2.75" fill="currentColor" fillOpacity="0.14" />
-      <circle cx="15.8" cy="8.2" r="0.85" fill="currentColor" stroke="none" />
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      className={className}
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient id="photosWinGrad" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#38bdf8" />
+          <stop offset="65%" stopColor="#2563eb" />
+          <stop offset="100%" stopColor="#4f46e5" />
+        </linearGradient>
+      </defs>
+      <rect x="1.5" y="1.5" width="21" height="21" rx="5.5" fill="url(#photosWinGrad)" />
+      <circle cx="8" cy="8.2" r="2.2" fill="#fffbeb" />
+      <path d="M10.5 21 16 11.4 22.5 21Z" fill="rgba(224,242,254,0.72)" />
+      <path d="M1.5 21 9.5 11.8 18 21Z" fill="#ffffff" />
+      <rect x="1.5" y="1.5" width="21" height="21" rx="5.5" stroke="rgba(255,255,255,0.4)" strokeWidth="0.9" />
     </svg>
   );
 }
@@ -740,6 +752,16 @@ export function ExternalEditIcon({ size = 15, className }: IconProps) {
     <svg {...baseProps(size, className)}>
       <rect x="3.5" y="4.5" width="17" height="15" rx="2.5" />
       <path d="m10 14 5.5-5.5a1.4 1.4 0 0 1 2 2L12 16l-2.8.8.8-2.8Z" />
+    </svg>
+  );
+}
+
+export function MoreDotsIcon({ size = 16, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)} fill="currentColor" stroke="none">
+      <circle cx="5.5" cy="12" r="1.5" />
+      <circle cx="12" cy="12" r="1.5" />
+      <circle cx="18.5" cy="12" r="1.5" />
     </svg>
   );
 }
