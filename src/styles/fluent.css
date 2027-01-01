@@ -2913,6 +2913,39 @@
   background: var(--glass-bg-strong);
 }
 
+/* Dedicated non-overlapping bottom dock row below the photo canvas */
+.vw-bottom-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 48px;
+  flex-shrink: 0;
+  padding: 0 12px;
+  background: var(--bg-canvas);
+  border-top: 1px solid var(--border-subtle);
+  z-index: 15;
+  transition: opacity 220ms var(--ease-fluent);
+}
+
+.viewer-overlay--idle .vw-bottom-bar {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.vw-dock-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px 6px;
+  border-radius: 999px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+}
+
+.viewer-overlay--fullscreen .vw-bottom-bar {
+  background: var(--glass-bg);
+}
+
 @media (max-width: 860px) {
   .vw-header {
     grid-template-columns: auto 1fr auto;

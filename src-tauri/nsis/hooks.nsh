@@ -2,15 +2,15 @@
 ; Matches the app's warm editorial palette (#FAF9F6 surface, #F5F4F1 canvas, #171715 charcoal ink).
 
 ; --- Visual Styling (MUI2) ---
-!define MUI_BGCOLOR "FAF9F6"
-!define MUI_TEXTCOLOR "171715"
+!define MUI_BGCOLOR "FFFFFF"
+!define MUI_TEXTCOLOR "111318"
 
 !define MUI_HEADERIMAGE_RIGHT
 !define MUI_HEADER_TRANSPARENT_TEXT
 !define MUI_HEADERIMAGE_BITMAP_STRETCH AspectFitHeight
 !define MUI_WELCOMEFINISHPAGE_BITMAP_STRETCH FitControl
 
-!define MUI_INSTFILESPAGE_COLORS "171715 F5F4F1"
+!define MUI_INSTFILESPAGE_COLORS "111318 F3F5F8"
 !define MUI_INSTFILESPAGE_PROGRESSBAR "smooth"
 
 !define MUI_ABORTWARNING

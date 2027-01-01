@@ -1,6 +1,5 @@
 import { ReactNode, useEffect, useState } from "react";
 import {
-  BrandMarkIcon,
   CommandIcon,
   CopyIcon,
   FolderIcon,
@@ -646,9 +645,6 @@ export function SettingsView() {
           {activeTab === "about" && (
             <div key="about" className="sp-pane">
               <div className="sp-about-hero">
-                <div className="sp-about-icon">
-                  <BrandMarkIcon size={28} />
-                </div>
                 <div className="sp-about-meta">
                   <h2>{appInfo?.name ?? "Photos"}</h2>
                   <p>Fast, minimal 64-bit desktop photo viewer, library manager, and offline AI studio.</p>

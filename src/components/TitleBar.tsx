@@ -1,5 +1,4 @@
 import {
-  BrandMarkIcon,
   SearchIcon,
   WinCloseIcon,
   WinMaximizeIcon,
@@ -18,9 +17,6 @@ export function TitleBar({ onOpenCommand }: TitleBarProps) {
   return (
     <header className="titlebar" data-tauri-drag-region>
       <div className="titlebar-brand" data-tauri-drag-region>
-        <span className="titlebar-logo">
-          <BrandMarkIcon size={14} />
-        </span>
         <span className="titlebar-title">Photos</span>
       </div>
 
