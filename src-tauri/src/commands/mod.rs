@@ -2,6 +2,7 @@ pub mod advanced_commands;
 pub mod image_commands;
 pub mod library_commands;
 pub mod org_commands;
+pub mod system_commands;
 
 use crate::settings::{self, AppSettings};
 use serde::Serialize;

@@ -35,13 +35,13 @@
   align-items: center;
   justify-content: space-between;
   height: var(--titlebar-height);
-  padding-left: 22px;
+  padding-left: 14px;
   padding-right: 0;
   background: linear-gradient(
     90deg,
     var(--bg-rail) 0px,
     var(--bg-rail) calc(var(--sidebar-width) - 1px),
-    var(--bg-canvas) calc(var(--sidebar-width) + 28px),
+    var(--bg-canvas) calc(var(--sidebar-width) + 24px),
     var(--bg-canvas) 100%
   );
   -webkit-app-region: drag;
@@ -50,7 +50,7 @@
 .titlebar-brand {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   pointer-events: none;
 }
 
@@ -58,13 +58,13 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 22px;
-  height: 22px;
+  width: 18px;
+  height: 18px;
   color: var(--text-primary);
 }
 
 .titlebar-title {
-  font-size: var(--text-md);
+  font-size: var(--text-sm);
   font-weight: var(--weight-medium);
   letter-spacing: var(--tracking-snug);
   color: var(--text-primary);
@@ -81,7 +81,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 46px;
+  width: 44px;
   height: 100%;
   color: var(--win-ctrl-fg);
   transition:

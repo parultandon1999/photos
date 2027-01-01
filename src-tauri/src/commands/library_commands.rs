@@ -5,7 +5,7 @@ use crate::services::watcher::FolderWatcher;
 use crate::services::ScanController;
 use crate::thumbnails::{cache_size_bytes, clear_cache, compute_thumb_key, get_or_generate_thumbnail};
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use tauri::ipc::Response;
 use tauri::{AppHandle, Manager, State};
 
@@ -14,6 +14,7 @@ pub struct AppState {
     pub scan_controller: ScanController,
     pub thumb_cache_dir: PathBuf,
     pub watcher: Arc<FolderWatcher>,
+    pub startup_file: Mutex<Option<String>>,
 }
 
 #[tauri::command]
@@ -213,10 +214,28 @@ pub fn init_app_state(app: &AppHandle) -> Result<AppState, String> {
     let scan_controller = ScanController::default();
     let watcher = FolderWatcher::start(app.clone(), Arc::clone(&db), scan_controller.clone());
 
+    let startup_file = extract_image_arg(std::env::args().skip(1));
+
     Ok(AppState {
         db,
         scan_controller,
         thumb_cache_dir: cache_dir,
         watcher,
+        startup_file: Mutex::new(startup_file),
     })
+}
+
+/// Extract the first CLI argument that points to an existing local file (for Open With / Explorer).
+pub fn extract_image_arg<I: IntoIterator<Item = String>>(args: I) -> Option<String> {
+    for arg in args {
+        let trimmed = arg.trim().trim_matches('"');
+        if trimmed.is_empty() || trimmed.starts_with('-') {
+            continue;
+        }
+        let path = PathBuf::from(trimmed);
+        if path.exists() && path.is_file() {
+            return Some(path.to_string_lossy().into_owned());
+        }
+    }
+    None
 }

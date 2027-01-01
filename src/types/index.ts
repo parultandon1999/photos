@@ -282,3 +282,9 @@ export interface DuplicateGroup {
   signature: string;
   items: MediaItem[];
 }
+
+export interface WindowsIntegrationStatus {
+  supported: boolean;
+  registered: boolean;
+  executablePath: string;
+}

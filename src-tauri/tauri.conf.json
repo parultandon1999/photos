@@ -31,12 +31,105 @@
   },
   "bundle": {
     "active": true,
-    "targets": "all",
+    "targets": ["nsis"],
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
       "icons/128x128@2x.png",
       "icons/icon.ico"
-    ]
+    ],
+    "fileAssociations": [
+      {
+        "ext": ["jpg", "jpeg", "jpe"],
+        "name": "JPEG Image",
+        "mimeType": "image/jpeg",
+        "role": "Viewer"
+      },
+      {
+        "ext": ["png", "apng"],
+        "name": "PNG Image",
+        "mimeType": "image/png",
+        "role": "Viewer"
+      },
+      {
+        "ext": ["webp"],
+        "name": "WebP Image",
+        "mimeType": "image/webp",
+        "role": "Viewer"
+      },
+      {
+        "ext": ["gif"],
+        "name": "GIF Image",
+        "mimeType": "image/gif",
+        "role": "Viewer"
+      },
+      {
+        "ext": ["bmp", "dib"],
+        "name": "Bitmap Image",
+        "mimeType": "image/bmp",
+        "role": "Viewer"
+      },
+      {
+        "ext": ["tif", "tiff"],
+        "name": "TIFF Image",
+        "mimeType": "image/tiff",
+        "role": "Viewer"
+      },
+      {
+        "ext": ["qoi"],
+        "name": "QOI Image",
+        "mimeType": "image/qoi",
+        "role": "Viewer"
+      },
+      {
+        "ext": ["ico"],
+        "name": "Icon Image",
+        "mimeType": "image/x-icon",
+        "role": "Viewer"
+      },
+      {
+        "ext": ["tga", "targa"],
+        "name": "TGA Image",
+        "mimeType": "image/x-tga",
+        "role": "Viewer"
+      },
+      {
+        "ext": ["dds"],
+        "name": "DDS Image",
+        "mimeType": "image/vnd.ms-dds",
+        "role": "Viewer"
+      },
+      {
+        "ext": ["hdr", "pic"],
+        "name": "Radiance HDR Image",
+        "mimeType": "image/vnd.radiance",
+        "role": "Viewer"
+      },
+      {
+        "ext": ["exr"],
+        "name": "OpenEXR Image",
+        "mimeType": "image/aces",
+        "role": "Viewer"
+      },
+      {
+        "ext": ["pnm", "pbm", "pgm", "ppm"],
+        "name": "PNM Image",
+        "mimeType": "image/x-portable-anymap",
+        "role": "Viewer"
+      },
+      {
+        "ext": ["svg"],
+        "name": "SVG Vector Image",
+        "mimeType": "image/svg+xml",
+        "role": "Viewer"
+      }
+    ],
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "displayLanguageSelector": false,
+        "installerHooks": "nsis/hooks.nsh"
+      }
+    }
   }
 }

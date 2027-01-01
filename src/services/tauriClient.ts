@@ -15,6 +15,7 @@ import {
   LibraryQueryResult,
   LibraryStats,
   SmartCollectionCounts,
+  WindowsIntegrationStatus,
 } from "@/types";
 
 const LOCAL_STORAGE_KEY = "photos.settings.v1";
@@ -299,4 +300,29 @@ export async function exportEditedImage(
 export async function findDuplicates(includeSimilar: boolean): Promise<DuplicateGroup[]> {
   if (!isTauriEnvironment()) return [];
   return invoke<DuplicateGroup[]>("find_duplicates", { includeSimilar });
+}
+
+/* Windows OS Integration */
+export async function takeStartupFile(): Promise<string | null> {
+  if (!isTauriEnvironment()) return null;
+  return invoke<string | null>("take_startup_file");
+}
+
+export async function getWindowsIntegrationStatus(): Promise<WindowsIntegrationStatus> {
+  if (!isTauriEnvironment()) {
+    return { supported: false, registered: false, executablePath: "" };
+  }
+  return invoke<WindowsIntegrationStatus>("get_windows_integration_status");
+}
+
+export async function registerWindowsIntegration(): Promise<WindowsIntegrationStatus> {
+  return invoke<WindowsIntegrationStatus>("register_windows_integration");
+}
+
+export async function unregisterWindowsIntegration(): Promise<WindowsIntegrationStatus> {
+  return invoke<WindowsIntegrationStatus>("unregister_windows_integration");
+}
+
+export async function openWindowsDefaultApps(): Promise<void> {
+  return invoke<void>("open_windows_default_apps");
 }

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { TitleBar } from "@/components/TitleBar";
 import { Sidebar } from "@/components/Sidebar";
@@ -12,7 +13,7 @@ import { FoldersView } from "@/features/folders/FoldersView";
 import { SettingsView } from "@/features/settings/SettingsView";
 import { ImageViewer } from "@/features/viewer/ImageViewer";
 import { useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
-import { isTauriEnvironment } from "@/services/tauriClient";
+import { isTauriEnvironment, takeStartupFile } from "@/services/tauriClient";
 import { AppProvider, useAppStore } from "@/stores/appStore";
 
 function WorkspaceRouter() {
@@ -45,6 +46,34 @@ function WorkspaceRouter() {
   }, [searchInputRef, searchQuery, setSearchQuery, viewerPath]);
 
   useKeyboardShortcuts({ onFocusSearch: handleFocusSearch, onEscape: handleEscape });
+
+  // Open file passed via Windows CLI / "Open in Photos" / Default App launch
+  useEffect(() => {
+    if (!isTauriEnvironment()) return;
+    let unlistenOpen: (() => void) | undefined;
+
+    takeStartupFile()
+      .then((filePath) => {
+        if (filePath) {
+          void openImageViewer(filePath);
+        }
+      })
+      .catch(() => {});
+
+    listen<string>("app:open-file", (event) => {
+      if (event.payload) {
+        void openImageViewer(event.payload);
+      }
+    })
+      .then((fn) => {
+        unlistenOpen = fn;
+      })
+      .catch(() => {});
+
+    return () => {
+      unlistenOpen?.();
+    };
+  }, [openImageViewer]);
 
   useEffect(() => {
     if (!isTauriEnvironment()) return;

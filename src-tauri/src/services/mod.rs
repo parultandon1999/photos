@@ -3,6 +3,7 @@
 pub mod duplicates;
 pub mod indexer;
 pub mod watcher;
+pub mod windows_integration;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;

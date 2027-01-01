@@ -39,11 +39,11 @@
   --space-12: 48px;
 
   /* Layout metrics */
-  --titlebar-height: 52px;
-  --sidebar-width: 78px;
-  --workspace-pad-x: 42px;
-  --workspace-pad-top: 22px;
-  --workspace-pad-bottom: 36px;
+  --titlebar-height: 34px;
+  --sidebar-width: 72px;
+  --workspace-pad-x: 40px;
+  --workspace-pad-top: 18px;
+  --workspace-pad-bottom: 32px;
 
   /* Radii — restrained, minimal */
   --radius-xs: 4px;

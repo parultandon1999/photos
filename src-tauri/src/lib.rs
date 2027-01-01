@@ -12,7 +12,18 @@ use tauri::Manager;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    use tauri::Emitter;
     tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.unminimize();
+                let _ = window.show();
+                let _ = window.set_focus();
+            }
+            if let Some(path) = commands::library_commands::extract_image_arg(argv.into_iter().skip(1)) {
+                let _ = app.emit("app:open-file", path);
+            }
+        }))
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             let state = commands::library_commands::init_app_state(app.handle())
@@ -56,6 +67,11 @@ pub fn run() {
             commands::advanced_commands::reset_edit_recipe,
             commands::advanced_commands::export_edited_image,
             commands::advanced_commands::find_duplicates,
+            commands::system_commands::take_startup_file,
+            commands::system_commands::get_windows_integration_status,
+            commands::system_commands::register_windows_integration,
+            commands::system_commands::unregister_windows_integration,
+            commands::system_commands::open_windows_default_apps,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Photos application");

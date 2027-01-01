@@ -1,6 +1,12 @@
 import { useEffect, useState } from "react";
 import { MonitorIcon, MoonIcon, SunIcon } from "@/components/Icons";
-import { getSupportedFormats } from "@/services/tauriClient";
+import {
+  getSupportedFormats,
+  getWindowsIntegrationStatus,
+  openWindowsDefaultApps,
+  registerWindowsIntegration,
+  unregisterWindowsIntegration,
+} from "@/services/tauriClient";
 import { useAppStore } from "@/stores/appStore";
 import {
   DEFAULT_SHORTCUTS,
@@ -8,6 +14,7 @@ import {
   FormatDescriptor,
   SortField,
   ThemeMode,
+  WindowsIntegrationStatus,
 } from "@/types";
 import { formatBytes } from "@/utils/formatters";
 import { cn } from "@/utils/cn";
@@ -69,7 +76,14 @@ export function SettingsView() {
     showToast,
   } = useAppStore();
   const [formats, setFormats] = useState<FormatDescriptor[]>([]);
+  const [winStatus, setWinStatus] = useState<WindowsIntegrationStatus | null>(null);
   const [recordingKey, setRecordingKey] = useState<string | null>(null);
+
+  useEffect(() => {
+    getWindowsIntegrationStatus()
+      .then(setWinStatus)
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (!recordingKey) return;
@@ -270,6 +284,77 @@ export function SettingsView() {
             </div>
           </div>
         </div>
+
+        {winStatus?.supported && (
+          <div className="settings-section">
+            <h2 className="settings-section-title">Windows Integration</h2>
+
+            <div className="settings-row">
+              <div className="settings-row-info">
+                <span className="settings-row-label">
+                  Explorer context menu &amp; Open With
+                </span>
+                <span className="settings-row-desc">
+                  {winStatus.registered
+                    ? "Registered — “Open in Photos” appears on image right-click and in Default Apps."
+                    : "Register “Open in Photos” on image files, Open With menu, and Default Apps (no admin required)."}
+                </span>
+              </div>
+              <div style={{ display: "flex", gap: 8, flexShrink: 0 }}>
+                {winStatus.registered ? (
+                  <button
+                    type="button"
+                    className="outline-btn"
+                    onClick={() => {
+                      unregisterWindowsIntegration()
+                        .then((s) => {
+                          setWinStatus(s);
+                          showToast("Removed Windows integration");
+                        })
+                        .catch((err) => showToast(String(err)));
+                    }}
+                  >
+                    Remove
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="secondary-btn"
+                    style={{ marginTop: 0 }}
+                    onClick={() => {
+                      registerWindowsIntegration()
+                        .then((s) => {
+                          setWinStatus(s);
+                          showToast("Registered Photos in Windows Explorer");
+                        })
+                        .catch((err) => showToast(String(err)));
+                    }}
+                  >
+                    Register
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="settings-row">
+              <div className="settings-row-info">
+                <span className="settings-row-label">Default photo app</span>
+                <span className="settings-row-desc">
+                  Open Windows Settings to set Photos as your default viewer for JPG, PNG, WebP, SVG, and more.
+                </span>
+              </div>
+              <button
+                type="button"
+                className="outline-btn"
+                onClick={() => {
+                  openWindowsDefaultApps().catch((err) => showToast(String(err)));
+                }}
+              >
+                Open Default Apps
+              </button>
+            </div>
+          </div>
+        )}
 
         {libraryStats && (
           <div className="settings-section">
