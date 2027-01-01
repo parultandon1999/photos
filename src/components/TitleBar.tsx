@@ -1,5 +1,4 @@
 import {
-  SearchIcon,
   WinCloseIcon,
   WinMaximizeIcon,
   WinMinimizeIcon,
@@ -7,11 +6,7 @@ import {
 } from "@/components/Icons";
 import { useWindowControls } from "@/hooks/useWindowControls";
 
-interface TitleBarProps {
-  onOpenCommand?: () => void;
-}
-
-export function TitleBar({ onOpenCommand }: TitleBarProps) {
+export function TitleBar() {
   const { isMaximized, minimize, toggleMaximize, close } = useWindowControls();
 
   return (
@@ -19,20 +14,6 @@ export function TitleBar({ onOpenCommand }: TitleBarProps) {
       <div className="titlebar-brand" data-tauri-drag-region>
         <span className="titlebar-title">Photos</span>
       </div>
-
-      {onOpenCommand ? (
-        <button
-          type="button"
-          className="titlebar-command-pill"
-          onClick={onOpenCommand}
-          aria-label="Open command palette"
-        >
-          <SearchIcon size={12} />
-          <span>Search or run commands…</span>
-        </button>
-      ) : (
-        <div />
-      )}
 
       <div className="titlebar-controls">
         <button

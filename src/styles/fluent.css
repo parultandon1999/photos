@@ -121,7 +121,7 @@
 
 /* ---------- Shell & Windows 11 Mica-Inspired Layers ---------- */
 .app-shell {
-  grid-template-rows: 38px 1fr;
+  grid-template-rows: 36px 1fr;
   grid-template-columns: 62px 1fr;
   background:
     radial-gradient(ellipse 65% 45% at 8% 0%, rgba(255, 255, 255, 0.55), transparent 65%),
@@ -138,14 +138,14 @@
   display: none;
 }
 
-/* Titlebar with integrated centered Fluent quick-search pill */
+/* Clean single-strip Windows 11 Titlebar (no glitchy search pill!) */
 .titlebar {
-  height: 38px;
-  padding-left: 14px;
+  height: 36px;
+  padding-left: 16px;
   background: transparent;
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  display: flex;
   align-items: center;
+  justify-content: space-between;
 }
 
 .titlebar-brand {
@@ -429,7 +429,7 @@
 
 /* ---------- Streamlined Windows 11 Photos Viewer ---------- */
 .viewer-overlay {
-  inset: 38px 0 0 0;
+  inset: 36px 0 0 0;
   animation: fluent-viewer-in 240ms var(--ease-fluent) both;
 }
 
@@ -2858,6 +2858,27 @@
   color: var(--text-primary);
 }
 
+.vw-zoom-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 40px;
+  height: 30px;
+  padding: 0 7px;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  transition: background-color 140ms var(--ease-fluent), color 140ms var(--ease-fluent);
+}
+
+.vw-zoom-btn:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
 .vw-divider {
   width: 1px;
   height: 18px;
@@ -2913,54 +2934,42 @@
   background: var(--glass-bg-strong);
 }
 
-/* Dedicated non-overlapping bottom dock row below the photo canvas */
+/* Hide any legacy floating bottom bar rules */
 .vw-bottom-bar {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 48px;
-  flex-shrink: 0;
-  padding: 0 12px;
-  background: var(--bg-canvas);
-  border-top: 1px solid var(--border-subtle);
-  z-index: 15;
-  transition: opacity 220ms var(--ease-fluent);
+  display: none;
 }
 
-.viewer-overlay--idle .vw-bottom-bar {
-  opacity: 0;
-  pointer-events: none;
-}
+@media (max-width: 1080px) {
+  .vw-pill-btn span,
+  .vw-submeta {
+    display: none;
+  }
 
-.vw-dock-group {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  padding: 3px 6px;
-  border-radius: 999px;
-  background: var(--bg-input);
-  border: 1px solid var(--border-subtle);
-}
-
-.viewer-overlay--fullscreen .vw-bottom-bar {
-  background: var(--glass-bg);
+  .vw-pill-btn {
+    padding: 0 8px;
+  }
 }
 
 @media (max-width: 860px) {
   .vw-header {
     grid-template-columns: auto 1fr auto;
     height: 54px;
-    padding: 0 10px;
+    padding: 0 8px;
+    gap: 6px;
   }
 
-  .vw-submeta,
-  .vw-counter-pill,
-  .vw-pill-btn span {
+  .vw-counter-pill {
     display: none;
   }
 
-  .vw-pill-btn {
-    padding: 0 9px;
+  .vw-command-island {
+    gap: 1px;
+    padding: 3px 4px;
+  }
+
+  .vw-icon-pill {
+    width: 28px;
+    height: 28px;
   }
 }
 

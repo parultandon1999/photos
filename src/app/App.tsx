@@ -196,7 +196,7 @@ function WorkspaceRouter() {
   return (
     <div className={sidebarExpanded ? "app-shell app-shell--sidebar-expanded" : "app-shell"}>
       <LaunchSplash ready={settingsReady} />
-      <TitleBar onOpenCommand={() => setCommandOpen(true)} />
+      <TitleBar />
       <Sidebar
         expanded={sidebarExpanded}
         onToggleExpand={handleToggleSidebar}

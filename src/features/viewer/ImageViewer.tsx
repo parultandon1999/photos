@@ -1066,7 +1066,7 @@ export function ImageViewer() {
           )}
         </div>
 
-        {/* Zone 2: Centered Primary Command Island */}
+        {/* Zone 2: Centered Primary Command Island — Edit, Zoom, Transform & Actions (all in ONE slim top bar!) */}
         <div className="vw-command-island" role="toolbar" aria-label="Photo actions">
           {!inspection?.isVideo && (
             <button
@@ -1078,7 +1078,7 @@ export function ImageViewer() {
               }}
               aria-pressed={showEditor}
             >
-              <SlidersIcon size={15} />
+              <SlidersIcon size={14} />
               <span>Edit</span>
             </button>
           )}
@@ -1091,9 +1091,81 @@ export function ImageViewer() {
             }}
             aria-pressed={showInfo}
           >
-            <InfoIcon size={15} />
+            <InfoIcon size={14} />
             <span>Info</span>
           </button>
+
+          {!loading && !error && imageUrl && !inspection?.isVideo && (
+            <>
+              <span className="vw-divider" aria-hidden="true" />
+              <Tooltip label="Zoom out">
+                <button type="button" className="vw-icon-pill" onClick={() => zoomBy(0.8)} aria-label="Zoom out">
+                  <ZoomOutIcon size={15} />
+                </button>
+              </Tooltip>
+              <Tooltip label="Fit window">
+                <button
+                  type="button"
+                  className={cn("vw-zoom-btn", fitMode === "fit" && "vw-icon-pill--active")}
+                  onClick={() => {
+                    setFitMode("fit");
+                    setPan({ x: 0, y: 0 });
+                  }}
+                >
+                  {Math.round(zoom * 100)}%
+                </button>
+              </Tooltip>
+              <Tooltip label="Zoom in">
+                <button type="button" className="vw-icon-pill" onClick={() => zoomBy(1.25)} aria-label="Zoom in">
+                  <ZoomInIcon size={15} />
+                </button>
+              </Tooltip>
+              <Tooltip label="Actual size 100%">
+                <button
+                  type="button"
+                  className={cn("vw-zoom-btn", fitMode === "actual" && "vw-icon-pill--active")}
+                  onClick={() => {
+                    setFitMode("actual");
+                    setPan({ x: 0, y: 0 });
+                  }}
+                >
+                  1:1
+                </button>
+              </Tooltip>
+              <span className="vw-divider" aria-hidden="true" />
+              <Tooltip label="Rotate left">
+                <button type="button" className="vw-icon-pill" onClick={() => rotateBy(-90)} aria-label="Rotate left">
+                  <RotateLeftIcon size={15} />
+                </button>
+              </Tooltip>
+              <Tooltip label="Rotate right">
+                <button type="button" className="vw-icon-pill" onClick={() => rotateBy(90)} aria-label="Rotate right">
+                  <RotateRightIcon size={15} />
+                </button>
+              </Tooltip>
+              <Tooltip label="Flip horizontal">
+                <button
+                  type="button"
+                  className={cn("vw-icon-pill", flipX && "vw-icon-pill--active")}
+                  onClick={toggleFlipH}
+                  aria-label="Flip horizontal"
+                >
+                  <FlipHorizontalIcon size={15} />
+                </button>
+              </Tooltip>
+              <Tooltip label="Flip vertical">
+                <button
+                  type="button"
+                  className={cn("vw-icon-pill", flipY && "vw-icon-pill--active")}
+                  onClick={toggleFlipV}
+                  aria-label="Flip vertical"
+                >
+                  <FlipVerticalIcon size={15} />
+                </button>
+              </Tooltip>
+            </>
+          )}
+
           {inspection?.isVideo && (
             <button
               type="button"
@@ -1105,6 +1177,7 @@ export function ImageViewer() {
               <span>Save Frame</span>
             </button>
           )}
+          <span className="vw-divider" aria-hidden="true" />
           {libraryItem && (
             <Tooltip label={libraryItem.isFavorite ? "Remove favorite" : "Favorite"}>
               <button
@@ -1119,7 +1192,6 @@ export function ImageViewer() {
               </button>
             </Tooltip>
           )}
-          <span className="vw-divider" aria-hidden="true" />
           <Tooltip label="Copy image">
             <button
               type="button"
@@ -1164,6 +1236,43 @@ export function ImageViewer() {
             </Tooltip>
             {externalMenuOpen && (
               <div className="popover vw-more-menu" role="menu" aria-label="More photo actions">
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="popover-item"
+                  onClick={() => {
+                    setExternalMenuOpen(false);
+                    setFitMode("width");
+                    setPan({ x: 0, y: 0 });
+                  }}
+                >
+                  <span className="vw-menu-row"><FitWidthIcon size={14} /> Fit width</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="popover-item"
+                  onClick={() => {
+                    setExternalMenuOpen(false);
+                    setFitMode("height");
+                    setPan({ x: 0, y: 0 });
+                  }}
+                >
+                  <span className="vw-menu-row"><FitHeightIcon size={14} /> Fit height</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="popover-item"
+                  onClick={() => {
+                    setExternalMenuOpen(false);
+                    setFitMode("fit");
+                    setPan({ x: 0, y: 0 });
+                  }}
+                >
+                  <span className="vw-menu-row"><FitScreenIcon size={14} /> Fit to window</span>
+                </button>
+                <div className="popover-divider" />
                 <button
                   type="button"
                   role="menuitem"
@@ -1558,120 +1667,6 @@ export function ImageViewer() {
           />
         )}
       </div>
-
-      {/* Dedicated non-overlapping bottom dock (never sits over the photo!) */}
-      {!loading && !error && imageUrl && !inspection?.isVideo && (
-        <div className="vw-bottom-bar" aria-label="Zoom and transform controls">
-          <div className="vw-dock-group">
-            <Tooltip label="Zoom out" placement="top">
-              <button type="button" className="viewer-ctrl-btn" onClick={() => zoomBy(0.8)} aria-label="Zoom out">
-                <ZoomOutIcon size={15} />
-              </button>
-            </Tooltip>
-            <Tooltip label="Reset to fit" placement="top">
-              <button
-                type="button"
-                className="viewer-ctrl-btn viewer-zoom-readout"
-                onClick={() => {
-                  setFitMode("fit");
-                  setPan({ x: 0, y: 0 });
-                }}
-              >
-                {Math.round(zoom * 100)}%
-              </button>
-            </Tooltip>
-            <Tooltip label="Zoom in" placement="top">
-              <button type="button" className="viewer-ctrl-btn" onClick={() => zoomBy(1.25)} aria-label="Zoom in">
-                <ZoomInIcon size={15} />
-              </button>
-            </Tooltip>
-            <div className="viewer-ctrl-divider" />
-            <Tooltip label="Fit window" placement="top">
-              <button
-                type="button"
-                className={cn("viewer-ctrl-btn", fitMode === "fit" && "viewer-ctrl-btn--active")}
-                onClick={() => {
-                  setFitMode("fit");
-                  setPan({ x: 0, y: 0 });
-                }}
-                aria-label="Fit window"
-              >
-                <FitScreenIcon size={15} />
-              </button>
-            </Tooltip>
-            <Tooltip label="Fit width" placement="top">
-              <button
-                type="button"
-                className={cn("viewer-ctrl-btn", fitMode === "width" && "viewer-ctrl-btn--active")}
-                onClick={() => {
-                  setFitMode("width");
-                  setPan({ x: 0, y: 0 });
-                }}
-                aria-label="Fit width"
-              >
-                <FitWidthIcon size={15} />
-              </button>
-            </Tooltip>
-            <Tooltip label="Fit height" placement="top">
-              <button
-                type="button"
-                className={cn("viewer-ctrl-btn", fitMode === "height" && "viewer-ctrl-btn--active")}
-                onClick={() => {
-                  setFitMode("height");
-                  setPan({ x: 0, y: 0 });
-                }}
-                aria-label="Fit height"
-              >
-                <FitHeightIcon size={15} />
-              </button>
-            </Tooltip>
-            <Tooltip label="Actual size" placement="top">
-              <button
-                type="button"
-                className={cn("viewer-ctrl-btn", fitMode === "actual" && "viewer-ctrl-btn--active")}
-                onClick={() => {
-                  setFitMode("actual");
-                  setPan({ x: 0, y: 0 });
-                }}
-                aria-label="Actual size 100%"
-              >
-                1:1
-              </button>
-            </Tooltip>
-            <div className="viewer-ctrl-divider" />
-            <Tooltip label="Rotate left" placement="top">
-              <button type="button" className="viewer-ctrl-btn" onClick={() => rotateBy(-90)} aria-label="Rotate left">
-                <RotateLeftIcon size={15} />
-              </button>
-            </Tooltip>
-            <Tooltip label="Rotate right" placement="top">
-              <button type="button" className="viewer-ctrl-btn" onClick={() => rotateBy(90)} aria-label="Rotate right">
-                <RotateRightIcon size={15} />
-              </button>
-            </Tooltip>
-            <Tooltip label="Flip horizontal" placement="top">
-              <button
-                type="button"
-                className={cn("viewer-ctrl-btn", flipX && "viewer-ctrl-btn--active")}
-                onClick={toggleFlipH}
-                aria-label="Flip horizontal"
-              >
-                <FlipHorizontalIcon size={15} />
-              </button>
-            </Tooltip>
-            <Tooltip label="Flip vertical" placement="top">
-              <button
-                type="button"
-                className={cn("viewer-ctrl-btn", flipY && "viewer-ctrl-btn--active")}
-                onClick={toggleFlipV}
-                aria-label="Flip vertical"
-              >
-                <FlipVerticalIcon size={15} />
-              </button>
-            </Tooltip>
-          </div>
-        </div>
-      )}
 
       {showFilmstrip && !isFullscreen && viewerSiblings.length > 1 && (
         <FilmstripBar
