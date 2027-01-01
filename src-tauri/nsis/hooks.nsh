@@ -37,11 +37,14 @@
   !ifdef MUI_FINISHPAGE_TEXT
     !undef MUI_FINISHPAGE_TEXT
   !endif
-  !define MUI_FINISHPAGE_TEXT "Photos (64-bit) has been installed successfully.$\r$\n$\r$\nRight-click any image and choose Open in Photos, or set Photos as your default viewer in Windows Settings → Default apps."
+  !define MUI_FINISHPAGE_TEXT "Photos (64-bit) has been installed successfully with a Desktop shortcut.$\r$\n$\r$\nRight-click any image and choose Open in Photos, or set Photos as your default viewer in Windows Settings → Default apps."
   !ifdef MUI_FINISHPAGE_RUN_TEXT
     !undef MUI_FINISHPAGE_RUN_TEXT
   !endif
   !define MUI_FINISHPAGE_RUN_TEXT "Launch Photos now"
+  !ifdef MUI_FINISHPAGE_SHOWREADME
+    !undef MUI_FINISHPAGE_SHOWREADME
+  !endif
 !macroend
 
 ; --- 64-bit Guard ---
@@ -81,6 +84,16 @@
     WriteRegStr HKCU "Software\RegisteredApplications" "Photos" "Software\Photos\Capabilities"
   ${EndIf}
   SetRegView lastused
+
+  ; Always create a crisp Desktop shortcut unless /NS was passed
+  ${If} $NoShortcutMode != 1
+    ${If} $MultiUser.InstallMode == "AllUsers"
+      SetShellVarContext all
+    ${Else}
+      SetShellVarContext current
+    ${EndIf}
+    CreateShortCut "$DESKTOP\${PRODUCTNAME}.lnk" "$INSTDIR\${MAINBINARYNAME}.exe" "" "$INSTDIR\${MAINBINARYNAME}.exe" 0
+  ${EndIf}
 !macroend
 
 !macro NSIS_HOOK_POSTUNINSTALL
@@ -95,4 +108,9 @@
   DeleteRegKey HKCU "Software\Photos"
   DeleteRegValue HKCU "Software\RegisteredApplications" "Photos"
   SetRegView lastused
+
+  SetShellVarContext all
+  Delete "$DESKTOP\${PRODUCTNAME}.lnk"
+  SetShellVarContext current
+  Delete "$DESKTOP\${PRODUCTNAME}.lnk"
 !macroend

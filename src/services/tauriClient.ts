@@ -18,6 +18,7 @@ import {
   LibraryQuery,
   LibraryQueryResult,
   LibraryStats,
+  MotionPhotoInfo,
   OcrResult,
   PeopleCounts,
   SmartCollectionCounts,
@@ -502,4 +503,29 @@ export async function setWindowTheme(dark: boolean): Promise<void> {
   } catch {
     // Non-fatal on older Windows builds
   }
+}
+
+export async function openInExternalEditor(path: string, editor: "paint" | "choose"): Promise<void> {
+  return invoke<void>("open_in_external_editor", { path, editor });
+}
+
+export async function saveBinaryFile(destPath: string, bytes: Uint8Array): Promise<string> {
+  return invoke<string>("save_binary_file", {
+    destPath,
+    bytes: Array.from(bytes),
+  });
+}
+
+export async function detectMotionPhoto(path: string): Promise<MotionPhotoInfo | null> {
+  if (!isTauriEnvironment()) return null;
+  return invoke<MotionPhotoInfo | null>("detect_motion_photo", { path });
+}
+
+export async function readMotionPhotoBlobUrl(path: string): Promise<string> {
+  const bytes = await invoke<ArrayBuffer>("read_motion_photo_video", { path });
+  return URL.createObjectURL(new Blob([bytes], { type: "video/mp4" }));
+}
+
+export async function openPopoutWindow(path: string): Promise<void> {
+  return invoke<void>("open_popout_window", { path });
 }

@@ -276,6 +276,7 @@ export interface EditRecipe {
   tint: number;
   sharpness: number;
   rotation: number;
+  straighten: number;
   flipH: boolean;
   flipV: boolean;
   cropX: number;
@@ -305,6 +306,7 @@ export const DEFAULT_EDIT_RECIPE: EditRecipe = {
   tint: 0,
   sharpness: 0,
   rotation: 0,
+  straighten: 0,
   flipH: false,
   flipV: false,
   cropX: 0,
@@ -342,6 +344,13 @@ export interface BgModelDownloadProgress {
   downloaded: number;
   total: number;
   percent: number;
+}
+
+export interface MotionPhotoInfo {
+  kind: "live_paired" | "embedded_mp4";
+  videoPath: string | null;
+  offset: number | null;
+  length: number | null;
 }
 
 export interface BrushStroke {

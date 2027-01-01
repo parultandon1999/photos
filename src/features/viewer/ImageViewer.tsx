@@ -3,11 +3,13 @@ import { convertFileSrc } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   ArrowLeftIcon,
+  CameraFrameIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   CompareIcon,
   CopyIcon,
   ExitFullscreenIcon,
+  ExternalEditIcon,
   FilmstripIcon,
   FitHeightIcon,
   FitScreenIcon,
@@ -21,6 +23,7 @@ import {
   InfoIcon,
   PauseIcon,
   PlayIcon,
+  PopoutIcon,
   PrintIcon,
   RotateLeftIcon,
   RotateRightIcon,
@@ -45,15 +48,21 @@ import {
   applyBrushErase,
   copyImageToClipboard,
   decodeImageToBlobUrl,
+  detectMotionPhoto,
   extractOcrText,
   getImageHistogram,
   hasOptionalOnnxModel,
   inspectImage,
   isTauriEnvironment,
   loadEditRecipe,
+  openInExternalEditor,
+  openPopoutWindow,
+  pickExportPath,
   printImage,
   readAnimatedMediaBlobUrl,
+  readMotionPhotoBlobUrl,
   resetEditRecipe,
+  saveBinaryFile,
   saveEditRecipe,
   setAsWallpaper,
 } from "@/services/tauriClient";
@@ -65,6 +74,7 @@ import {
   EditRecipe,
   HistogramData,
   ImageInspection,
+  MotionPhotoInfo,
   OcrResult,
 } from "@/types";
 import { cn } from "@/utils/cn";
@@ -107,9 +117,14 @@ export function ImageViewer() {
 
   const stageRef = useRef<HTMLDivElement | null>(null);
   const imgRef = useRef<HTMLImageElement | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
 
   const [inspection, setInspection] = useState<ImageInspection | null>(null);
   const [imageUrl, setImageUrl] = useState<string | null>(null);
+  const [motionInfo, setMotionInfo] = useState<MotionPhotoInfo | null>(null);
+  const [motionVideoUrl, setMotionVideoUrl] = useState<string | null>(null);
+  const [playingMotion, setPlayingMotion] = useState(false);
+  const [externalMenuOpen, setExternalMenuOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [naturalSize, setNaturalSize] = useState<{ w: number; h: number } | null>(null);
@@ -207,6 +222,13 @@ export function ImageViewer() {
     setCropMode(false);
     setBrushTool(null);
     setPeekingOriginal(false);
+    setPlayingMotion(false);
+    setMotionInfo(null);
+    setExternalMenuOpen(false);
+    setMotionVideoUrl((prev) => {
+      if (prev && prev.startsWith("blob:")) URL.revokeObjectURL(prev);
+      return null;
+    });
     setNaturalSize(null);
     setPan({ x: 0, y: 0 });
     setFitMode("fit");
@@ -881,9 +903,83 @@ export function ImageViewer() {
     }, "image/png");
   }, [markups, cropImageRect.width, showToast, history]);
 
+  // Detect Live Photo (paired .mov) or Android Motion Photo (embedded MP4)
+  useEffect(() => {
+    if (!viewerPath || !inspection || inspection.isVideo || inspection.decodeError) return;
+    let cancelled = false;
+    detectMotionPhoto(viewerPath)
+      .then((info) => {
+        if (!cancelled) setMotionInfo(info);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [viewerPath, inspection]);
+
+  const handleToggleMotionPhoto = useCallback(async () => {
+    if (!viewerPath || !motionInfo) return;
+    if (playingMotion) {
+      setPlayingMotion(false);
+      return;
+    }
+    try {
+      if (!motionVideoUrl) {
+        const url =
+          motionInfo.kind === "live_paired" && motionInfo.videoPath
+            ? isTauriEnvironment()
+              ? convertFileSrc(motionInfo.videoPath)
+              : motionInfo.videoPath
+            : await readMotionPhotoBlobUrl(viewerPath);
+        setMotionVideoUrl(url);
+      }
+      setPlayingMotion(true);
+    } catch (err) {
+      showToast(String(err));
+    }
+  }, [viewerPath, motionInfo, playingMotion, motionVideoUrl, showToast]);
+
+  const handleSaveVideoFrame = useCallback(async () => {
+    const vid = videoRef.current;
+    if (!vid || !viewerPath || vid.videoWidth === 0 || vid.videoHeight === 0) {
+      showToast("Play or seek to a frame first");
+      return;
+    }
+    const baseName = fileNameFromPath(viewerPath).replace(/\.[^.]+$/, "");
+    const sec = vid.currentTime.toFixed(1).replace(".", "s");
+    const dest = await pickExportPath(`${baseName}_frame_${sec}.png`, "png");
+    if (!dest) return;
+
+    const canvas = document.createElement("canvas");
+    canvas.width = vid.videoWidth;
+    canvas.height = vid.videoHeight;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.drawImage(vid, 0, 0);
+    canvas.toBlob(async (blob) => {
+      if (!blob) return;
+      try {
+        const bytes = new Uint8Array(await blob.arrayBuffer());
+        await saveBinaryFile(dest, bytes);
+        showToast(`Saved video frame to ${fileNameFromPath(dest)}`);
+      } catch (err) {
+        showToast(String(err));
+      }
+    }, "image/png");
+  }, [viewerPath, showToast]);
+
   if (!viewerPath) return null;
 
-  const transform = `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoom}) rotate(${rotation}deg) scaleX(${flipX ? -1 : 1}) scaleY(${flipY ? -1 : 1})`;
+  const straightenDeg = recipe.straighten || 0;
+  const straightenRad = (Math.abs(straightenDeg) * Math.PI) / 180;
+  const straightenScale =
+    Math.abs(straightenDeg) > 0.05 && naturalSize && naturalSize.w > 0 && naturalSize.h > 0
+      ? Math.max(
+          Math.cos(straightenRad) + (naturalSize.h / naturalSize.w) * Math.sin(straightenRad),
+          (naturalSize.w / naturalSize.h) * Math.sin(straightenRad) + Math.cos(straightenRad)
+        )
+      : 1;
+  const transform = `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoom * straightenScale}) rotate(${rotation + straightenDeg}deg) scaleX(${flipX ? -1 : 1}) scaleY(${flipY ? -1 : 1})`;
   const displayName = inspection?.file.fileName ?? fileNameFromPath(viewerPath);
   const clipPath = `inset(${(recipe.cropY * 100).toFixed(2)}% ${((1 - recipe.cropX - recipe.cropW) * 100).toFixed(2)}% ${((1 - recipe.cropY - recipe.cropH) * 100).toFixed(2)}% ${(recipe.cropX * 100).toFixed(2)}%)`;
   const cssFilter = computeRecipeCssFilter(recipe);
@@ -953,6 +1049,80 @@ export function ImageViewer() {
               </Tooltip>
             </>
           )}
+          {motionInfo && !inspection?.isVideo && (
+            <button
+              type="button"
+              className={cn("live-badge", playingMotion && "live-badge--active")}
+              onClick={() => void handleToggleMotionPhoto()}
+              aria-pressed={playingMotion}
+              title={motionInfo.kind === "live_paired" ? "Live Photo (paired video)" : "Motion Photo"}
+            >
+              <span className="live-badge-dot" />
+              <span>{playingMotion ? "STOP" : "LIVE"}</span>
+            </button>
+          )}
+          {inspection?.isVideo && (
+            <Tooltip label="Save current frame as PNG">
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={() => void handleSaveVideoFrame()}
+                aria-label="Save current video frame"
+              >
+                <CameraFrameIcon size={16} />
+              </button>
+            </Tooltip>
+          )}
+          <div className="popover-anchor">
+            <Tooltip label="Open in external editor">
+              <button
+                type="button"
+                className={cn("icon-btn", externalMenuOpen && "icon-btn--active")}
+                onClick={() => setExternalMenuOpen((p) => !p)}
+                aria-label="Open in external editor"
+              >
+                <ExternalEditIcon size={15} />
+              </button>
+            </Tooltip>
+            {externalMenuOpen && (
+              <div className="popover" style={{ minWidth: 184, right: 0 }}>
+                <button
+                  type="button"
+                  className="popover-item"
+                  onClick={() => {
+                    setExternalMenuOpen(false);
+                    openInExternalEditor(viewerPath, "paint").catch((err) => showToast(String(err)));
+                  }}
+                >
+                  Open in Paint
+                </button>
+                <button
+                  type="button"
+                  className="popover-item"
+                  onClick={() => {
+                    setExternalMenuOpen(false);
+                    openInExternalEditor(viewerPath, "choose").catch((err) => showToast(String(err)));
+                  }}
+                >
+                  Choose another app…
+                </button>
+              </div>
+            )}
+          </div>
+          <Tooltip label="Pop out into new window">
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={() => {
+                openPopoutWindow(viewerPath)
+                  .then(() => showToast("Opened photo in a new window"))
+                  .catch((err) => showToast(String(err)));
+              }}
+              aria-label="Pop out into new window"
+            >
+              <PopoutIcon size={15} />
+            </button>
+          </Tooltip>
           <Tooltip label="Copy image">
             <button
               type="button"
@@ -1155,8 +1325,10 @@ export function ImageViewer() {
 
           {!loading && !error && imageUrl && inspection?.isVideo && (
             <video
+              ref={videoRef}
               key={viewerPath}
               src={imageUrl}
+              crossOrigin="anonymous"
               controls
               autoPlay
               playsInline
@@ -1170,28 +1342,48 @@ export function ImageViewer() {
           {!loading && !error && imageUrl && !inspection?.isVideo && (
             <>
               {peekingOriginal && <div className="peek-badge">Showing Original</div>}
-              <img
-                key={viewerPath}
-                ref={imgRef}
-                src={peekingOriginal ? imageUrl : (editedPreviewUrl ?? imageUrl)}
-                alt={displayName}
-                draggable={false}
-                className={cn(
-                  "viewer-image",
-                  "viewer-image--fade",
-                  !isPanning && "viewer-image--smooth",
-                  (inspection?.image?.hasAlpha || Boolean(editedPreviewUrl)) && "viewer-image--alpha"
-                )}
-                style={{
-                  transform,
-                  filter: peekingOriginal ? "none" : cssFilter,
-                  clipPath: cropMode || peekingOriginal ? undefined : clipPath,
-                }}
-                onLoad={(event) => {
-                  const img = event.currentTarget;
-                  setNaturalSize({ w: img.naturalWidth, h: img.naturalHeight });
-                }}
-              />
+              {playingMotion && motionVideoUrl ? (
+                <video
+                  src={motionVideoUrl}
+                  autoPlay
+                  loop
+                  playsInline
+                  controls
+                  className="viewer-video"
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onDoubleClick={(e) => e.stopPropagation()}
+                />
+              ) : (
+                <img
+                  key={viewerPath}
+                  ref={imgRef}
+                  src={peekingOriginal ? imageUrl : (editedPreviewUrl ?? imageUrl)}
+                  alt={displayName}
+                  draggable={false}
+                  className={cn(
+                    "viewer-image",
+                    "viewer-image--fade",
+                    !isPanning && "viewer-image--smooth",
+                    (inspection?.image?.hasAlpha || Boolean(editedPreviewUrl)) && "viewer-image--alpha"
+                  )}
+                  style={{
+                    transform,
+                    filter: peekingOriginal ? "none" : cssFilter,
+                    clipPath: cropMode || peekingOriginal ? undefined : clipPath,
+                  }}
+                  onLoad={(event) => {
+                    const img = event.currentTarget;
+                    setNaturalSize({ w: img.naturalWidth, h: img.naturalHeight });
+                  }}
+                />
+              )}
+              {Math.abs(straightenDeg) > 0.05 && showEditor && (
+                <div className="straighten-grid" aria-hidden="true">
+                  <span /><span /><span />
+                  <span /><span /><span />
+                  <span /><span /><span />
+                </div>
+              )}
               {cropMode && cropImageRect.width > 0 && (
                 <CropOverlay
                   imageRect={cropImageRect}

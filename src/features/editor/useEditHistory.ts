@@ -78,6 +78,7 @@ export function describeRecipeDiff(prev: EditRecipe, next: EditRecipe): {
     blur: "Soft Blur",
     blackAndWhite: "Black & White",
     rotation: "Rotate",
+    straighten: "Straighten",
     flipH: "Flip Horizontal",
     flipV: "Flip Vertical",
   };
@@ -112,6 +113,10 @@ export function describeRecipeDiff(prev: EditRecipe, next: EditRecipe): {
     if (k === "rotation") {
       const deg = ((v % 360) + 360) % 360;
       return { label: `Rotate ${deg}°` };
+    }
+    if (k === "straighten") {
+      const sign = v > 0 ? "+" : "";
+      return { label: `Straighten ${sign}${v.toFixed(1)}°`, coalesceKey: "slider:straighten" };
     }
     const sign = v > 0 ? "+" : "";
     return { label: `${name} ${sign}${v}`, coalesceKey: `slider:${k}` };

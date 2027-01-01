@@ -105,6 +105,35 @@ pub fn print_image_native(path: &Path, cache_dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// Open the given file in an external editor: "paint" launches mspaint.exe; "choose" opens Windows' Open With dialog.
+#[cfg(target_os = "windows")]
+pub fn open_in_external_editor(path: &Path, editor: &str) -> Result<(), String> {
+    use std::process::Command;
+    let target = path.to_string_lossy().into_owned();
+    match editor {
+        "paint" => {
+            Command::new("mspaint.exe")
+                .arg(&target)
+                .spawn()
+                .map_err(|e| format!("Failed to launch Paint: {e}"))?;
+            Ok(())
+        }
+        _ => {
+            // Native Windows "Open with" app chooser dialog
+            Command::new("rundll32.exe")
+                .args(["shell32.dll,OpenAs_RunDLL", &target])
+                .spawn()
+                .map_err(|e| format!("Failed to open app chooser: {e}"))?;
+            Ok(())
+        }
+    }
+}
+
+#[cfg(not(target_os = "windows"))]
+pub fn open_in_external_editor(_path: &Path, _editor: &str) -> Result<(), String> {
+    Err("External editor launch is currently only implemented on Windows.".to_string())
+}
+
 #[cfg(not(target_os = "windows"))]
 pub fn print_image_native(_path: &Path, _cache_dir: &Path) -> Result<(), String> {
     Err("Native printing is currently only implemented on Windows.".to_string())

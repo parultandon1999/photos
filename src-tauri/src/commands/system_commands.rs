@@ -1,6 +1,12 @@
 use crate::commands::library_commands::AppState;
+use crate::services::motion_photo::{self, MotionPhotoInfo};
 use crate::services::windows_integration::{self, WindowsIntegrationStatus};
-use tauri::State;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use tauri::ipc::Response;
+use tauri::{AppHandle, State, WebviewUrl, WebviewWindowBuilder};
+
+static POPOUT_COUNTER: AtomicUsize = AtomicUsize::new(1);
 
 #[tauri::command]
 pub fn take_startup_file(state: State<'_, AppState>) -> Option<String> {
@@ -69,4 +75,83 @@ pub async fn print_image(
     })
     .await
     .map_err(|err| format!("Print task failed: {err}"))?
+}
+
+#[tauri::command]
+pub fn open_in_external_editor(path: String, editor: String) -> Result<(), String> {
+    let validated = crate::filesystem::validate_existing_file(&path)?;
+    crate::services::windows_actions::open_in_external_editor(&validated, &editor)
+}
+
+#[tauri::command]
+pub fn save_binary_file(dest_path: String, bytes: Vec<u8>) -> Result<String, String> {
+    let dest = PathBuf::from(dest_path.trim());
+    if let Some(parent) = dest.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    let tmp = dest.with_extension("frame.tmp");
+    std::fs::write(&tmp, bytes).map_err(|e| format!("Failed to write frame: {e}"))?;
+    if let Err(e) = std::fs::rename(&tmp, &dest) {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(format!("Failed to finalize frame file: {e}"));
+    }
+    Ok(dest.to_string_lossy().into_owned())
+}
+
+#[tauri::command]
+pub async fn detect_motion_photo(path: String) -> Result<Option<MotionPhotoInfo>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let validated = crate::filesystem::validate_existing_file(&path)?;
+        Ok(motion_photo::detect_motion_photo(&validated))
+    })
+    .await
+    .map_err(|e| format!("Motion photo detection failed: {e}"))?
+}
+
+#[tauri::command]
+pub async fn read_motion_photo_video(path: String) -> Result<Response, String> {
+    let bytes = tauri::async_runtime::spawn_blocking(move || {
+        let validated = crate::filesystem::validate_existing_file(&path)?;
+        motion_photo::extract_embedded_mp4_bytes(&validated)
+    })
+    .await
+    .map_err(|e| format!("Motion video read failed: {e}"))??;
+    Ok(Response::new(bytes))
+}
+
+#[tauri::command]
+pub fn open_popout_window(app: AppHandle, path: String) -> Result<(), String> {
+    let validated = crate::filesystem::validate_existing_file(&path)?;
+    let id = POPOUT_COUNTER.fetch_add(1, Ordering::Relaxed);
+    let label = format!("popout-{id}");
+    let file_name = validated
+        .file_name()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "Photos".to_string());
+    let encoded: String = validated
+        .to_string_lossy()
+        .bytes()
+        .flat_map(|b| {
+            if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~') {
+                vec![b as char]
+            } else {
+                format!("%{b:02X}").chars().collect()
+            }
+        })
+        .collect();
+
+    let url = WebviewUrl::App(PathBuf::from(format!("index.html?popout={encoded}")));
+    let win = WebviewWindowBuilder::new(&app, label, url)
+        .title(format!("{file_name} — Photos"))
+        .inner_size(980.0, 680.0)
+        .min_inner_size(480.0, 360.0)
+        .decorations(false)
+        .resizable(true)
+        .shadow(true)
+        .center()
+        .build()
+        .map_err(|e| format!("Failed to open pop-out window: {e}"))?;
+
+    crate::services::window_chrome::apply_window_chrome(&win, false);
+    Ok(())
 }

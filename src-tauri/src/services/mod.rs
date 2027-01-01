@@ -2,6 +2,7 @@
 
 pub mod duplicates;
 pub mod indexer;
+pub mod motion_photo;
 pub mod video_thumb;
 pub mod watcher;
 pub mod window_chrome;

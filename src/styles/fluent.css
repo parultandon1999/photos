@@ -2549,6 +2549,129 @@
   animation: fluent-pulse-dot 2.2s ease-in-out infinite;
 }
 
+/* =========================================================================
+   BATCH A — TIMELINE SCRUBBER, LIVE PHOTO BADGE, STRAIGHTEN GRID & POPOUT
+   ========================================================================= */
+
+.app-shell--popout {
+  grid-template-columns: 1fr;
+  grid-template-areas:
+    "titlebar"
+    "workspace";
+}
+
+/* Year / Month Fast-Jump Timeline Scrubber */
+.tl-scrubber {
+  position: fixed;
+  top: 120px;
+  right: 18px;
+  bottom: 36px;
+  width: 24px;
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  cursor: ns-resize;
+  touch-action: none;
+  user-select: none;
+}
+
+.tl-tick {
+  position: absolute;
+  right: 2px;
+  width: 7px;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--text-subtle);
+  opacity: 0.45;
+  transform: translateY(-50%);
+  transition: width 140ms var(--ease-spring), opacity 140ms var(--ease-fluent), background-color 140ms var(--ease-fluent);
+}
+
+.tl-tick--major {
+  width: 13px;
+  opacity: 0.72;
+}
+
+.tl-tick--active,
+.tl-scrubber--dragging .tl-tick--active {
+  width: 18px;
+  height: 3px;
+  opacity: 1;
+  background: var(--studio-accent);
+}
+
+.tl-bubble {
+  position: absolute;
+  right: 28px;
+  transform: translateY(-50%);
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: var(--accent-bg);
+  color: var(--accent-fg);
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: var(--shadow-fluent-md);
+  pointer-events: none;
+  animation: fluent-pop-in 140ms var(--ease-spring) both;
+}
+
+/* Live Photo / Motion Photo badge */
+.live-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 999px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-default);
+  color: var(--text-primary);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  transition:
+    background-color 150ms var(--ease-fluent),
+    color 150ms var(--ease-fluent),
+    transform 130ms var(--ease-spring);
+}
+
+.live-badge:hover {
+  border-color: var(--studio-accent);
+  transform: translateY(-1px);
+}
+
+.live-badge--active {
+  background: var(--accent-bg);
+  border-color: var(--accent-bg);
+  color: var(--accent-fg);
+}
+
+.live-badge-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: fluent-pulse-dot 1.8s ease-in-out infinite;
+}
+
+/* Rule-of-thirds alignment grid overlay while straightening */
+.straighten-grid {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  pointer-events: none;
+}
+
+.straighten-grid span {
+  border: 0.5px solid rgba(255, 255, 255, 0.36);
+  box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.14);
+}
+
 /* Respect reduced motion globally */
 :root[data-motion="reduced"] .workspace > *,
 :root[data-motion="reduced"] .viewer-overlay,

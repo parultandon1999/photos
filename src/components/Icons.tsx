@@ -715,3 +715,31 @@ export function PanelLeftIcon({ size = 18, className }: IconProps) {
     </svg>
   );
 }
+
+export function PopoutIcon({ size = 15, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <path d="M14 4h6v6" />
+      <path d="M20 4 11 13" />
+      <path d="M18 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5" />
+    </svg>
+  );
+}
+
+export function CameraFrameIcon({ size = 15, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <path d="M4 8.5A2 2 0 0 1 6 6.5h2l1.4-2h5.2l1.4 2h2a2 2 0 0 1 2 2v8.5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8.5Z" />
+      <circle cx="12" cy="12.5" r="3.2" />
+    </svg>
+  );
+}
+
+export function ExternalEditIcon({ size = 15, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <rect x="3.5" y="4.5" width="17" height="15" rx="2.5" />
+      <path d="m10 14 5.5-5.5a1.4 1.4 0 0 1 2 2L12 16l-2.8.8.8-2.8Z" />
+    </svg>
+  );
+}

@@ -19,6 +19,7 @@ pub struct EditRecipe {
     pub tint: f32,        // -100..100
     pub sharpness: f32,   // 0..100
     pub rotation: i32,    // 0, 90, 180, 270
+    pub straighten: f32,  // -45..45 degrees free-angle straighten
     pub flip_h: bool,
     pub flip_v: bool,
     pub crop_x: f32, // 0..1
@@ -50,6 +51,7 @@ impl Default for EditRecipe {
             tint: 0.0,
             sharpness: 0.0,
             rotation: 0,
+            straighten: 0.0,
             flip_h: false,
             flip_v: false,
             crop_x: 0.0,
@@ -85,6 +87,11 @@ pub fn apply_recipe(img: DynamicImage, recipe: &EditRecipe) -> DynamicImage {
     }
     if recipe.flip_v {
         work = work.flipv();
+    }
+
+    // 1b. Free-angle straighten (-45..45 deg) with bilinear sampling and subtle zoom-to-fill
+    if recipe.straighten.abs() > 0.05 {
+        work = rotate_straighten_bilinear(&work, recipe.straighten.clamp(-45.0, 45.0));
     }
 
     // 2. Crop (normalized 0..1)
@@ -230,6 +237,60 @@ pub fn export_edited_image(
     Ok(())
 }
 
+/// Bilinear free-angle rotation around image center with safe zoom-to-fill so no black triangles appear.
+fn rotate_straighten_bilinear(img: &DynamicImage, degrees: f32) -> DynamicImage {
+    let rgba = img.to_rgba8();
+    let (w, h) = rgba.dimensions();
+    if w < 2 || h < 2 {
+        return img.clone();
+    }
+    let rad = degrees.to_radians();
+    let cos_a = rad.cos();
+    let sin_a = rad.sin();
+    let abs_cos = cos_a.abs();
+    let abs_sin = sin_a.abs();
+
+    // Exact inscribed rectangle zoom factor so rotated output fills the frame cleanly
+    let wf = w as f32;
+    let hf = h as f32;
+    let scale = (abs_cos + (hf / wf) * abs_sin).max((wf / hf) * abs_sin + abs_cos);
+
+    let cx = (wf - 1.0) * 0.5;
+    let cy = (hf - 1.0) * 0.5;
+
+    let mut out = RgbaImage::new(w, h);
+    for y in 0..h {
+        let dy = (y as f32 - cy) / scale;
+        for x in 0..w {
+            let dx = (x as f32 - cx) / scale;
+            // Inverse rotate back into source image space
+            let sx = dx * cos_a + dy * sin_a + cx;
+            let sy = -dx * sin_a + dy * cos_a + cy;
+
+            let x0 = sx.floor().clamp(0.0, wf - 1.0) as u32;
+            let y0 = sy.floor().clamp(0.0, hf - 1.0) as u32;
+            let x1 = (x0 + 1).min(w - 1);
+            let y1 = (y0 + 1).min(h - 1);
+            let fx = (sx - x0 as f32).clamp(0.0, 1.0);
+            let fy = (sy - y0 as f32).clamp(0.0, 1.0);
+
+            let p00 = rgba.get_pixel(x0, y0).0;
+            let p10 = rgba.get_pixel(x1, y0).0;
+            let p01 = rgba.get_pixel(x0, y1).0;
+            let p11 = rgba.get_pixel(x1, y1).0;
+
+            let mut px = [0u8; 4];
+            for c in 0..4 {
+                let top = p00[c] as f32 * (1.0 - fx) + p10[c] as f32 * fx;
+                let bot = p01[c] as f32 * (1.0 - fx) + p11[c] as f32 * fx;
+                px[c] = (top * (1.0 - fy) + bot * fy).round().clamp(0.0, 255.0) as u8;
+            }
+            out.put_pixel(x, y, image::Rgba(px));
+        }
+    }
+    DynamicImage::ImageRgba8(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -250,5 +311,18 @@ mod tests {
         assert_eq!(out.height(), 50);
         let px = out.to_rgba8().get_pixel(0, 0).0;
         assert!(px[0] > 110, "brightness should lift gray pixel");
+    }
+
+    #[test]
+    fn straighten_preserves_dimensions_without_panicking() {
+        let img = DynamicImage::ImageRgb8(ImageBuffer::from_pixel(80, 60, Rgb([120, 140, 160])));
+        let recipe = EditRecipe {
+            straighten: 12.5,
+            ..Default::default()
+        };
+        let out = apply_recipe(img, &recipe);
+        assert_eq!(out.width(), 80);
+        assert_eq!(out.height(), 60);
+        assert_eq!(out.to_rgba8().get_pixel(40, 30).0[0], 120);
     }
 }

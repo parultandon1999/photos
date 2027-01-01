@@ -1,8 +1,9 @@
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import { CloseIcon, FolderIcon, HomeIcon, ImageIcon } from "@/components/Icons";
 import { Toolbar } from "@/components/Toolbar";
 import { AdaptiveGrid } from "@/features/gallery/AdaptiveGrid";
 import { MediaListView } from "@/features/gallery/MediaListView";
+import { TimelineScrubber } from "@/features/gallery/TimelineScrubber";
 import { BatchActionBar } from "@/components/BatchActionBar";
 import { useItemActions } from "@/hooks/useItemActions";
 import { useMultiSelect } from "@/hooks/useMultiSelect";
@@ -38,6 +39,11 @@ export function GalleryView() {
     if (sortField !== "date" || viewMode !== "grid") return null;
     return groupItemsByDate(libraryItems);
   }, [libraryItems, sortField, viewMode]);
+
+  const handleJumpToGroup = useCallback((key: string) => {
+    const el = document.querySelector(`[data-date-group="${CSS.escape(key)}"]`);
+    if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, []);
 
   const siblingPaths = useMemo(() => libraryItems.map((entry) => entry.path), [libraryItems]);
 
@@ -170,7 +176,7 @@ export function GalleryView() {
       ) : grouped ? (
         <div className="gallery-sections">
           {grouped.map((group) => (
-            <div key={group.key} className="gallery-date-section">
+            <div key={group.key} data-date-group={group.key} className="gallery-date-section">
               <div className="date-group-header">
                 <span className="date-group-label">{group.label}</span>
                 <span className="date-group-rule" aria-hidden="true" />
@@ -204,6 +210,12 @@ export function GalleryView() {
       )}
 
       <BatchActionBar selectedIds={selectedIds} onClear={clearSelection} />
+      {grouped && grouped.length >= 2 && (
+        <TimelineScrubber
+          groups={grouped.map((g) => ({ key: g.key, label: g.label }))}
+          onJumpToKey={handleJumpToGroup}
+        />
+      )}
       {renderOverlays(siblingPaths)}
     </section>
   );

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { TitleBar } from "@/components/TitleBar";
@@ -34,6 +34,10 @@ function WorkspaceRouter() {
 
   const [isDragOver, setIsDragOver] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
+  const isPopout = useMemo(() => {
+    if (typeof window === "undefined") return false;
+    return new URLSearchParams(window.location.search).has("popout");
+  }, []);
   const [sidebarExpanded, setSidebarExpanded] = useState<boolean>(() => {
     try {
       return localStorage.getItem("photos.sidebarExpanded") === "1";
@@ -82,9 +86,18 @@ function WorkspaceRouter() {
 
   useKeyboardShortcuts({ onFocusSearch: handleFocusSearch, onEscape: handleEscape });
 
+  // Open pop-out photo passed via ?popout= query param (independent multi-window mode)
+  useEffect(() => {
+    if (!isPopout) return;
+    const raw = new URLSearchParams(window.location.search).get("popout");
+    if (raw) {
+      void openImageViewer(raw);
+    }
+  }, [isPopout, openImageViewer]);
+
   // Open file passed via Windows CLI / "Open in Photos" / Default App launch
   useEffect(() => {
-    if (!isTauriEnvironment()) return;
+    if (!isTauriEnvironment() || isPopout) return;
     let unlistenOpen: (() => void) | undefined;
 
     takeStartupFile()
@@ -161,6 +174,24 @@ function WorkspaceRouter() {
     scanProgress && scanProgress.totalDiscovered > 0
       ? Math.min(100, Math.round((scanProgress.scanned / scanProgress.totalDiscovered) * 100))
       : 0;
+
+  if (isPopout) {
+    return (
+      <div className="app-shell app-shell--popout">
+        <TitleBar />
+        <main className="workspace" style={{ margin: 0, borderRadius: 0, border: "none" }}>
+          <ErrorBoundary>
+            <ImageViewer />
+          </ErrorBoundary>
+        </main>
+        {toastMessage && (
+          <div className="toast" role="status" aria-live="polite">
+            {toastMessage}
+          </div>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className={sidebarExpanded ? "app-shell app-shell--sidebar-expanded" : "app-shell"}>

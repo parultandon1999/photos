@@ -369,7 +369,11 @@ export function EditorPanel({
     keys.some((k) => recipe[k] !== DEFAULT_EDIT_RECIPE[k]);
 
   const isCropModified =
-    recipe.cropX > 0.001 || recipe.cropY > 0.001 || recipe.cropW < 0.999 || recipe.cropH < 0.999;
+    Math.abs(recipe.straighten) > 0.05 ||
+    recipe.cropX > 0.001 ||
+    recipe.cropY > 0.001 ||
+    recipe.cropW < 0.999 ||
+    recipe.cropH < 0.999;
 
   const resetSection = (name: string, keys: Array<keyof EditRecipe>) => {
     const patch: Partial<EditRecipe> = {};
@@ -866,6 +870,16 @@ export function EditorPanel({
               <div className={cn("st-section-body-wrap", openSections.crop && "st-section-body-wrap--open")}>
                 <div className="st-section-body-inner">
                   <div className="st-section-body">
+                    <StudioSlider
+                      label="Straighten"
+                      value={Number(recipe.straighten.toFixed(1))}
+                      min={-45}
+                      max={45}
+                      step={0.5}
+                      unit="°"
+                      defaultValue={0}
+                      onChange={(v) => onChange({ ...recipe, straighten: v })}
+                    />
                     <button
                       type="button"
                       className={cn("outline-btn", cropMode && "filter-chip--active")}
