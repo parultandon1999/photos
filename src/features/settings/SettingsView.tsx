@@ -1,0 +1,237 @@
+import { MonitorIcon, MoonIcon, SunIcon } from "@/components/Icons";
+import { useAppStore } from "@/stores/appStore";
+import { DensityMode, SortField, ThemeMode } from "@/types";
+import { cn } from "@/utils/cn";
+
+const THEME_OPTIONS: Array<{ value: ThemeMode; label: string; icon: React.ReactNode }> = [
+  { value: "light", label: "Light", icon: <SunIcon size={14} /> },
+  { value: "dark", label: "Dark", icon: <MoonIcon size={14} /> },
+  { value: "system", label: "System", icon: <MonitorIcon size={14} /> },
+];
+
+const DENSITY_OPTIONS: Array<{ value: DensityMode; label: string }> = [
+  { value: "compact", label: "Compact" },
+  { value: "comfortable", label: "Comfortable" },
+  { value: "spacious", label: "Spacious" },
+];
+
+const SORT_FIELDS: Array<{ value: SortField; label: string }> = [
+  { value: "date", label: "Date" },
+  { value: "name", label: "Name" },
+  { value: "size", label: "Size" },
+  { value: "resolution", label: "Resolution" },
+  { value: "format", label: "Format" },
+];
+
+export function SettingsView() {
+  const { settings, updateSettings, setSortField, setViewMode, appInfo, resolvedTheme } =
+    useAppStore();
+
+  return (
+    <section aria-label="Settings">
+      <div className="page-header">
+        <div className="page-header-left">
+          <h1 className="page-title">Settings</h1>
+          <p className="page-subtitle">Preferences are saved automatically between launches</p>
+        </div>
+      </div>
+
+      <div className="settings-container">
+        <div className="settings-section">
+          <h2 className="settings-section-title">Appearance</h2>
+
+          <div className="settings-row">
+            <div className="settings-row-info">
+              <span className="settings-row-label">Theme</span>
+              <span className="settings-row-desc">
+                Warm off-white light theme or deep charcoal dark theme (active: {resolvedTheme})
+              </span>
+            </div>
+            <div className="segmented" role="radiogroup" aria-label="Theme">
+              {THEME_OPTIONS.map((option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={settings.theme === option.value}
+                  className={cn(
+                    "segmented-btn",
+                    settings.theme === option.value && "segmented-btn--active"
+                  )}
+                  onClick={() => updateSettings({ theme: option.value })}
+                >
+                  {option.icon}
+                  <span>{option.label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="settings-row">
+            <div className="settings-row-info">
+              <span className="settings-row-label">Interface density</span>
+              <span className="settings-row-desc">Controls workspace padding and grid spacing</span>
+            </div>
+            <div className="segmented" role="radiogroup" aria-label="Interface density">
+              {DENSITY_OPTIONS.map((option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={settings.density === option.value}
+                  className={cn(
+                    "segmented-btn",
+                    settings.density === option.value && "segmented-btn--active"
+                  )}
+                  onClick={() => updateSettings({ density: option.value })}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="settings-row">
+            <div className="settings-row-info">
+              <span className="settings-row-label">Thumbnail target size</span>
+              <span className="settings-row-desc">
+                Default tile height used by the adaptive gallery grid in Phase 3
+              </span>
+            </div>
+            <div className="range-control">
+              <input
+                type="range"
+                className="range-slider"
+                min={120}
+                max={360}
+                step={10}
+                value={settings.thumbnailSize}
+                onChange={(event) => updateSettings({ thumbnailSize: Number(event.target.value) })}
+                aria-label="Thumbnail target size"
+              />
+              <span className="range-value">{settings.thumbnailSize}px</span>
+            </div>
+          </div>
+
+          <div className="settings-row">
+            <div className="settings-row-info">
+              <span className="settings-row-label">Motion</span>
+              <span className="settings-row-desc">Minimize subtle UI transitions</span>
+            </div>
+            <div className="segmented" role="radiogroup" aria-label="Motion preference">
+              <button
+                type="button"
+                role="radio"
+                aria-checked={!settings.reducedMotion}
+                className={cn("segmented-btn", !settings.reducedMotion && "segmented-btn--active")}
+                onClick={() => updateSettings({ reducedMotion: false })}
+              >
+                Standard
+              </button>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={settings.reducedMotion}
+                className={cn("segmented-btn", settings.reducedMotion && "segmented-btn--active")}
+                onClick={() => updateSettings({ reducedMotion: true })}
+              >
+                Reduced
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div className="settings-section">
+          <h2 className="settings-section-title">Gallery Defaults</h2>
+
+          <div className="settings-row">
+            <div className="settings-row-info">
+              <span className="settings-row-label">Default view mode</span>
+              <span className="settings-row-desc">Choose how collections open on launch</span>
+            </div>
+            <div className="segmented" role="radiogroup" aria-label="Default view mode">
+              <button
+                type="button"
+                role="radio"
+                aria-checked={settings.defaultViewMode === "grid"}
+                className={cn(
+                  "segmented-btn",
+                  settings.defaultViewMode === "grid" && "segmented-btn--active"
+                )}
+                onClick={() => setViewMode("grid")}
+              >
+                Grid
+              </button>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={settings.defaultViewMode === "list"}
+                className={cn(
+                  "segmented-btn",
+                  settings.defaultViewMode === "list" && "segmented-btn--active"
+                )}
+                onClick={() => setViewMode("list")}
+              >
+                List
+              </button>
+            </div>
+          </div>
+
+          <div className="settings-row">
+            <div className="settings-row-info">
+              <span className="settings-row-label">Default sorting</span>
+              <span className="settings-row-desc">Primary order for gallery items</span>
+            </div>
+            <div className="segmented" role="radiogroup" aria-label="Default sorting">
+              {SORT_FIELDS.map((field) => (
+                <button
+                  key={field.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={settings.defaultSortField === field.value}
+                  className={cn(
+                    "segmented-btn",
+                    settings.defaultSortField === field.value && "segmented-btn--active"
+                  )}
+                  onClick={() => setSortField(field.value)}
+                >
+                  {field.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <div className="settings-section">
+          <h2 className="settings-section-title">About</h2>
+
+          <div className="settings-row">
+            <div className="settings-row-info">
+              <span className="settings-row-label">{appInfo?.name ?? "Photos"}</span>
+              <span className="settings-row-desc">
+                Version {appInfo?.version ?? "0.1.0"} · {appInfo?.phase ?? "Phase 1 — Foundation"}
+              </span>
+            </div>
+            <span className="range-value" style={{ minWidth: "auto" }}>
+              {appInfo ? `${appInfo.platform} / ${appInfo.arch}` : "—"}
+            </span>
+          </div>
+
+          {appInfo?.configPath && (
+            <div className="settings-row">
+              <div className="settings-row-info">
+                <span className="settings-row-label">Settings file</span>
+                <span
+                  className="settings-row-desc"
+                  style={{ fontFamily: "var(--font-mono)", fontSize: "var(--text-xs)" }}
+                >
+                  {appInfo.configPath}
+                </span>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}

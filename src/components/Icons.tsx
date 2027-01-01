@@ -1,0 +1,240 @@
+/* Custom inline SVG icons — zero external icon libraries.
+ * Consistent stroke weight (1.5), rounded caps/joins, 20x20 viewBox.
+ * Visual language matches the Photos reference UI.
+ */
+
+interface IconProps {
+  size?: number;
+  className?: string;
+}
+
+const baseProps = (size: number, className?: string) => ({
+  width: size,
+  height: size,
+  viewBox: "0 0 24 24",
+  fill: "none",
+  stroke: "currentColor",
+  strokeWidth: 1.6,
+  strokeLinecap: "round" as const,
+  strokeLinejoin: "round" as const,
+  className,
+  "aria-hidden": true,
+});
+
+/** Square viewfinder brand mark matching the top-left reference logo */
+export function BrandMarkIcon({ size = 20, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)} strokeWidth={1.75}>
+      <path d="M4.5 9V6.8A2.3 2.3 0 0 1 6.8 4.5H9" />
+      <path d="M15 4.5h2.2a2.3 2.3 0 0 1 2.3 2.3V9" />
+      <path d="M19.5 15v2.2a2.3 2.3 0 0 1-2.3 2.3H15" />
+      <path d="M9 19.5H6.8a2.3 2.3 0 0 1-2.3-2.3V15" />
+      <rect x="8.8" y="3.2" width="6.4" height="2.6" rx="1.1" fill="var(--bg-rail)" />
+      <rect x="8.8" y="18.2" width="6.4" height="2.6" rx="1.1" fill="var(--bg-rail)" />
+      <path d="M3.2 8.8v6.4" />
+      <path d="M20.8 8.8v6.4" />
+    </svg>
+  );
+}
+
+export function HomeIcon({ size = 20, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <path d="M4 10.6 12 4l8 6.6v8a1.4 1.4 0 0 1-1.4 1.4H5.4A1.4 1.4 0 0 1 4 18.6v-8Z" />
+      <path d="M9.6 20v-5.6a.9.9 0 0 1 .9-.9h3a.9.9 0 0 1 .9.9V20" />
+    </svg>
+  );
+}
+
+export function HeartIcon({ size = 20, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <path d="M12 19.4s-7-4.35-8.4-8.55A4.65 4.65 0 0 1 12 6.8a4.65 4.65 0 0 1 8.4 4.05C19 15.05 12 19.4 12 19.4Z" />
+    </svg>
+  );
+}
+
+export function LayersIcon({ size = 20, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <path d="M12 4.2 3.8 8.6 12 13l8.2-4.4L12 4.2Z" />
+      <path d="m3.8 12.6 8.2 4.4 8.2-4.4" />
+      <path d="m3.8 16.4 8.2 4.4 8.2-4.4" />
+    </svg>
+  );
+}
+
+export function PersonIcon({ size = 20, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <circle cx="12" cy="8.2" r="3.4" />
+      <path d="M5.2 19.4a6.8 6.8 0 0 1 13.6 0" />
+    </svg>
+  );
+}
+
+export function PinIcon({ size = 20, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <path d="M12 20.4s6.4-5.4 6.4-10.6a6.4 6.4 0 1 0-12.8 0c0 5.2 6.4 10.6 6.4 10.6Z" />
+      <circle cx="12" cy="9.8" r="2.3" />
+    </svg>
+  );
+}
+
+export function FolderIcon({ size = 20, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <path d="M3.8 7.6A1.8 1.8 0 0 1 5.6 5.8h4l2 2.2h6.8a1.8 1.8 0 0 1 1.8 1.8v7.8a1.8 1.8 0 0 1-1.8 1.8H5.6a1.8 1.8 0 0 1-1.8-1.8V7.6Z" />
+    </svg>
+  );
+}
+
+export function SettingsIcon({ size = 20, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <circle cx="12" cy="12" r="3" />
+      <path d="M19.2 15a1.55 1.55 0 0 0 .3 1.7l.05.06a1.85 1.85 0 1 1-2.62 2.62l-.06-.05a1.55 1.55 0 0 0-1.7-.3 1.55 1.55 0 0 0-.94 1.42v.17a1.85 1.85 0 1 1-3.7 0v-.09a1.55 1.55 0 0 0-1-1.42 1.55 1.55 0 0 0-1.7.3l-.06.05a1.85 1.85 0 1 1-2.62-2.62l.05-.06a1.55 1.55 0 0 0 .3-1.7 1.55 1.55 0 0 0-1.42-.94h-.17a1.85 1.85 0 1 1 0-3.7h.09a1.55 1.55 0 0 0 1.42-1 1.55 1.55 0 0 0-.3-1.7l-.05-.06a1.85 1.85 0 1 1 2.62-2.62l.06.05a1.55 1.55 0 0 0 1.7.3h.07a1.55 1.55 0 0 0 .94-1.42v-.17a1.85 1.85 0 1 1 3.7 0v.09a1.55 1.55 0 0 0 .94 1.42 1.55 1.55 0 0 0 1.7-.3l.06-.05a1.85 1.85 0 1 1 2.62 2.62l-.05.06a1.55 1.55 0 0 0-.3 1.7v.07a1.55 1.55 0 0 0 1.42.94h.17a1.85 1.85 0 1 1 0 3.7h-.09a1.55 1.55 0 0 0-1.42.94Z" />
+    </svg>
+  );
+}
+
+export function SearchIcon({ size = 16, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)} strokeWidth={1.7}>
+      <circle cx="11" cy="11" r="6.4" />
+      <path d="m15.8 15.8 4.2 4.2" />
+    </svg>
+  );
+}
+
+export function GridIcon({ size = 18, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <rect x="4" y="4" width="6.5" height="6.5" rx="1.4" />
+      <rect x="13.5" y="4" width="6.5" height="6.5" rx="1.4" />
+      <rect x="4" y="13.5" width="6.5" height="6.5" rx="1.4" />
+      <rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.4" />
+    </svg>
+  );
+}
+
+export function ListIcon({ size = 18, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <path d="M8.5 6.5h11.5" />
+      <path d="M8.5 12h11.5" />
+      <path d="M8.5 17.5h11.5" />
+      <circle cx="4.5" cy="6.5" r="0.9" fill="currentColor" stroke="none" />
+      <circle cx="4.5" cy="12" r="0.9" fill="currentColor" stroke="none" />
+      <circle cx="4.5" cy="17.5" r="0.9" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
+export function SortFilterIcon({ size = 18, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <path d="M4 7.5h13" />
+      <path d="M4 12h9.5" />
+      <path d="M4 16.5h6" />
+      <path d="M17.5 12.2v5.6" />
+      <path d="M15 15.6l2.5 2.4 2.5-2.4" />
+    </svg>
+  );
+}
+
+export function PlusIcon({ size = 18, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)} strokeWidth={1.85}>
+      <path d="M12 5.5v13" />
+      <path d="M5.5 12h13" />
+    </svg>
+  );
+}
+
+export function CloseIcon({ size = 16, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)} strokeWidth={1.6}>
+      <path d="M6.5 6.5 17.5 17.5" />
+      <path d="M17.5 6.5 6.5 17.5" />
+    </svg>
+  );
+}
+
+export function CheckIcon({ size = 14, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)} strokeWidth={2}>
+      <path d="m5 12.5 4.2 4.2L19 7" />
+    </svg>
+  );
+}
+
+export function SunIcon({ size = 15, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 3.5v2" />
+      <path d="M12 18.5v2" />
+      <path d="M3.5 12h2" />
+      <path d="M18.5 12h2" />
+      <path d="m6 6 1.4 1.4" />
+      <path d="m16.6 16.6 1.4 1.4" />
+      <path d="m18 6-1.4 1.4" />
+      <path d="m7.4 16.6-1.4 1.4" />
+    </svg>
+  );
+}
+
+export function MoonIcon({ size = 15, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <path d="M19.2 14.5A7.6 7.6 0 0 1 9.5 4.8a7.8 7.8 0 1 0 9.7 9.7Z" />
+    </svg>
+  );
+}
+
+export function MonitorIcon({ size = 15, className }: IconProps) {
+  return (
+    <svg {...baseProps(size, className)}>
+      <rect x="3.5" y="4.5" width="17" height="11.5" rx="1.6" />
+      <path d="M9 19.5h6" />
+      <path d="M12 16v3.5" />
+    </svg>
+  );
+}
+
+/* Native-style window control icons (10x10 feel inside 12px viewBox) */
+export function WinMinimizeIcon() {
+  return (
+    <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.15" aria-hidden="true">
+      <path d="M1.5 6h9" />
+    </svg>
+  );
+}
+
+export function WinMaximizeIcon() {
+  return (
+    <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.15" aria-hidden="true">
+      <rect x="1.8" y="1.8" width="8.4" height="8.4" rx="0.6" />
+    </svg>
+  );
+}
+
+export function WinRestoreIcon() {
+  return (
+    <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.15" aria-hidden="true">
+      <rect x="1.8" y="3.4" width="6.8" height="6.8" rx="0.6" />
+      <path d="M3.6 3.4V2.1a.5.5 0 0 1 .5-.5h5.8a.5.5 0 0 1 .5.5v5.8a.5.5 0 0 1-.5.5H8.6" />
+    </svg>
+  );
+}
+
+export function WinCloseIcon() {
+  return (
+    <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.15" strokeLinecap="round" aria-hidden="true">
+      <path d="M2 2l8 8" />
+      <path d="M10 2l-8 8" />
+    </svg>
+  );
+}

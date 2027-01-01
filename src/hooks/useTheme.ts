@@ -1,0 +1,43 @@
+import { useEffect, useState } from "react";
+import { DensityMode, ResolvedTheme, ThemeMode } from "@/types";
+
+function getSystemTheme(): ResolvedTheme {
+  if (typeof window === "undefined" || !window.matchMedia) {
+    return "light";
+  }
+  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+
+export function useTheme(themeMode: ThemeMode, density: DensityMode, reducedMotion: boolean) {
+  const [resolvedTheme, setResolvedTheme] = useState<ResolvedTheme>(() =>
+    themeMode === "system" ? getSystemTheme() : themeMode
+  );
+
+  useEffect(() => {
+    const apply = (resolved: ResolvedTheme) => {
+      setResolvedTheme(resolved);
+      document.documentElement.setAttribute("data-theme", resolved);
+    };
+
+    if (themeMode !== "system") {
+      apply(themeMode);
+      return;
+    }
+
+    apply(getSystemTheme());
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const listener = (event: MediaQueryListEvent) => apply(event.matches ? "dark" : "light");
+    media.addEventListener("change", listener);
+    return () => media.removeEventListener("change", listener);
+  }, [themeMode]);
+
+  useEffect(() => {
+    document.documentElement.setAttribute("data-density", density);
+  }, [density]);
+
+  useEffect(() => {
+    document.documentElement.setAttribute("data-motion", reducedMotion ? "reduced" : "normal");
+  }, [reducedMotion]);
+
+  return resolvedTheme;
+}

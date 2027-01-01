@@ -1,0 +1,86 @@
+/* Themes — Light (warm off-white & charcoal) and Dark (deep charcoal & soft neutral) */
+
+:root,
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  /* Surfaces */
+  --bg-canvas: #f5f4f1;
+  --bg-rail: #eeede8;
+  --bg-surface: #faf9f6;
+  --bg-elevated: #ffffff;
+  --bg-input: #eae9e4;
+  --bg-input-hover: #e3e2dc;
+  --bg-hover: rgba(22, 22, 20, 0.055);
+  --bg-active: #dfdfda;
+  --bg-press: rgba(22, 22, 20, 0.1);
+
+  /* Ink */
+  --text-primary: #171715;
+  --text-secondary: #5a5954;
+  --text-muted: #84837d;
+  --text-subtle: #a3a29c;
+
+  /* Accent (monochromatic charcoal) */
+  --accent-bg: #171715;
+  --accent-bg-hover: #2c2c28;
+  --accent-fg: #f5f4f1;
+
+  /* Lines */
+  --border-subtle: #e5e4de;
+  --border-default: #d8d6cf;
+  --border-strong: #c2c0b8;
+
+  /* Window controls */
+  --win-ctrl-fg: #3b3a36;
+  --win-ctrl-hover: rgba(22, 22, 20, 0.07);
+  --win-close-hover: #c42b1c;
+  --win-close-fg: #ffffff;
+
+  /* Focus & Feedback */
+  --focus-ring: rgba(23, 23, 21, 0.28);
+  --shadow-subtle: 0 1px 2px rgba(23, 23, 21, 0.05), 0 4px 12px rgba(23, 23, 21, 0.04);
+  --shadow-popover: 0 6px 24px rgba(23, 23, 21, 0.1), 0 1px 3px rgba(23, 23, 21, 0.06);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Surfaces */
+  --bg-canvas: #141413;
+  --bg-rail: #10100f;
+  --bg-surface: #1b1b19;
+  --bg-elevated: #222220;
+  --bg-input: #20201e;
+  --bg-input-hover: #282825;
+  --bg-hover: rgba(236, 235, 230, 0.065);
+  --bg-active: #2a2a27;
+  --bg-press: rgba(236, 235, 230, 0.12);
+
+  /* Ink */
+  --text-primary: #ecebe6;
+  --text-secondary: #a8a7a0;
+  --text-muted: #7c7b75;
+  --text-subtle: #5c5b56;
+
+  /* Accent (inverted soft neutral) */
+  --accent-bg: #ecebe6;
+  --accent-bg-hover: #d8d7d0;
+  --accent-fg: #141413;
+
+  /* Lines */
+  --border-subtle: #252522;
+  --border-default: #30302c;
+  --border-strong: #43433d;
+
+  /* Window controls */
+  --win-ctrl-fg: #c9c8c2;
+  --win-ctrl-hover: rgba(236, 235, 230, 0.09);
+  --win-close-hover: #c42b1c;
+  --win-close-fg: #ffffff;
+
+  /* Focus & Feedback */
+  --focus-ring: rgba(236, 235, 230, 0.32);
+  --shadow-subtle: 0 1px 2px rgba(0, 0, 0, 0.25), 0 4px 12px rgba(0, 0, 0, 0.2);
+  --shadow-popover: 0 10px 28px rgba(0, 0, 0, 0.45), 0 1px 4px rgba(0, 0, 0, 0.3);
+}

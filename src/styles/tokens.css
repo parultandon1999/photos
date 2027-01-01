@@ -1,0 +1,112 @@
+/* Design tokens — Typography, Spacing, Radii, Motion, Z-index */
+
+:root {
+  /* Typography */
+  --font-sans: "Inter", "Segoe UI Variable Text", "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Code", "Consolas", monospace;
+
+  --text-xs: 11px;
+  --text-sm: 12.5px;
+  --text-base: 13.5px;
+  --text-md: 15px;
+  --text-lg: 18px;
+  --text-xl: 22px;
+  --text-2xl: 28px;
+
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+
+  --tracking-tight: -0.025em;
+  --tracking-snug: -0.015em;
+  --tracking-normal: 0;
+  --tracking-wide: 0.02em;
+
+  --leading-tight: 1.2;
+  --leading-normal: 1.45;
+  --leading-relaxed: 1.6;
+
+  /* Spacing scale */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 28px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+
+  /* Layout metrics */
+  --titlebar-height: 52px;
+  --sidebar-width: 78px;
+  --workspace-pad-x: 42px;
+  --workspace-pad-top: 22px;
+  --workspace-pad-bottom: 36px;
+
+  /* Radii — restrained, minimal */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-pill: 9999px;
+
+  /* Borders */
+  --border-width: 1px;
+
+  /* Motion — subtle and purposeful */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --duration-fast: 120ms;
+  --duration-normal: 180ms;
+  --duration-slow: 260ms;
+
+  /* Z-layers */
+  --z-base: 0;
+  --z-sticky: 10;
+  --z-popover: 40;
+  --z-tooltip: 60;
+  --z-modal: 80;
+  --z-titlebar: 100;
+
+  /* Density defaults (comfortable) */
+  --gallery-gap: 10px;
+  --nav-item-gap: 10px;
+  --nav-pill-w: 50px;
+  --nav-pill-h: 36px;
+  --thumb-size: 220px;
+}
+
+/* Density modifiers */
+:root[data-density="compact"] {
+  --workspace-pad-x: 28px;
+  --workspace-pad-top: 14px;
+  --gallery-gap: 6px;
+  --nav-item-gap: 6px;
+  --nav-pill-w: 46px;
+  --nav-pill-h: 32px;
+}
+
+:root[data-density="spacious"] {
+  --workspace-pad-x: 52px;
+  --workspace-pad-top: 28px;
+  --gallery-gap: 14px;
+  --nav-item-gap: 14px;
+  --nav-pill-w: 52px;
+  --nav-pill-h: 38px;
+}
+
+/* Reduced motion support */
+:root[data-motion="reduced"] {
+  --duration-fast: 0ms;
+  --duration-normal: 0ms;
+  --duration-slow: 0ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0ms;
+    --duration-normal: 0ms;
+    --duration-slow: 0ms;
+  }
+}
