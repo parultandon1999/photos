@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { TitleBar } from "@/components/TitleBar";
 import { Sidebar } from "@/components/Sidebar";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
@@ -34,10 +35,13 @@ function WorkspaceRouter() {
 
   const [isDragOver, setIsDragOver] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
-  const isPopout = useMemo(() => {
-    if (typeof window === "undefined") return false;
-    return new URLSearchParams(window.location.search).has("popout");
+  const popoutPath = useMemo<string | null>(() => {
+    if (typeof window === "undefined") return null;
+    const injected = (window as { __PHOTOS_POPOUT_PATH__?: string }).__PHOTOS_POPOUT_PATH__;
+    if (typeof injected === "string" && injected.length > 0) return injected;
+    return new URLSearchParams(window.location.search).get("popout");
   }, []);
+  const isPopout = Boolean(popoutPath);
   const [sidebarExpanded, setSidebarExpanded] = useState<boolean>(() => {
     try {
       return localStorage.getItem("photos.sidebarExpanded") === "1";
@@ -86,14 +90,25 @@ function WorkspaceRouter() {
 
   useKeyboardShortcuts({ onFocusSearch: handleFocusSearch, onEscape: handleEscape });
 
-  // Open pop-out photo passed via ?popout= query param (independent multi-window mode)
+  const popoutOpenedRef = useRef(false);
+
+  // Open pop-out photo injected via initialization_script (or ?popout= query fallback)
+  useEffect(() => {
+    if (!popoutPath) return;
+    void openImageViewer(popoutPath);
+  }, [popoutPath, openImageViewer]);
+
+  // If the user closes the viewer inside a pop-out window, close the OS window cleanly.
   useEffect(() => {
     if (!isPopout) return;
-    const raw = new URLSearchParams(window.location.search).get("popout");
-    if (raw) {
-      void openImageViewer(raw);
+    if (viewerPath) {
+      popoutOpenedRef.current = true;
+      return;
     }
-  }, [isPopout, openImageViewer]);
+    if (popoutOpenedRef.current && isTauriEnvironment()) {
+      void getCurrentWindow().close();
+    }
+  }, [isPopout, viewerPath]);
 
   // Open file passed via Windows CLI / "Open in Photos" / Default App launch
   useEffect(() => {

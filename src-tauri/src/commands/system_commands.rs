@@ -120,7 +120,7 @@ pub async fn read_motion_photo_video(path: String) -> Result<Response, String> {
 }
 
 #[tauri::command]
-pub fn open_popout_window(app: AppHandle, path: String) -> Result<(), String> {
+pub async fn open_popout_window(app: AppHandle, path: String) -> Result<(), String> {
     let validated = crate::filesystem::validate_existing_file(&path)?;
     let id = POPOUT_COUNTER.fetch_add(1, Ordering::Relaxed);
     let label = format!("popout-{id}");
@@ -128,19 +128,13 @@ pub fn open_popout_window(app: AppHandle, path: String) -> Result<(), String> {
         .file_name()
         .map(|s| s.to_string_lossy().into_owned())
         .unwrap_or_else(|| "Photos".to_string());
-    let encoded: String = validated
-        .to_string_lossy()
-        .bytes()
-        .flat_map(|b| {
-            if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~') {
-                vec![b as char]
-            } else {
-                format!("%{b:02X}").chars().collect()
-            }
-        })
-        .collect();
+    let path_json = serde_json::to_string(&validated.to_string_lossy().into_owned())
+        .map_err(|e| format!("Failed to encode path: {e}"))?;
+    let init_script = format!("window.__PHOTOS_POPOUT_PATH__ = {path_json};");
 
-    let url = WebviewUrl::App(PathBuf::from(format!("index.html?popout={encoded}")));
+    // Always use exact "index.html" asset path + initialization_script (query strings inside
+    // WebviewUrl::App fail Tauri's production asset lookup and render a blank window!).
+    let url = WebviewUrl::App(PathBuf::from("index.html"));
     let win = WebviewWindowBuilder::new(&app, label, url)
         .title(format!("{file_name} — Photos"))
         .inner_size(980.0, 680.0)
@@ -149,6 +143,7 @@ pub fn open_popout_window(app: AppHandle, path: String) -> Result<(), String> {
         .resizable(true)
         .shadow(true)
         .center()
+        .initialization_script(&init_script)
         .build()
         .map_err(|e| format!("Failed to open pop-out window: {e}"))?;
 
